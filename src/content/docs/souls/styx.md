@@ -27,7 +27,7 @@ chaos styx list chaos-dots
 Displays the Soul's name, current release version, description, and upstream source repository.
 
 ### 2. `chaos styx invoke`
-Downloads and installs one or more Souls into your user environment (`~/.local/share/chaos/souls/`):
+Downloads and installs one or more Souls into your user environment (`~/.local/share/chaos/plugins/`):
 
 ```bash
 # Install the dotfiles management Soul
@@ -55,7 +55,7 @@ To publish a Soul to the community registry:
    ```bash
    sha256sum dist/my_soul-0.1.0-py3-none-any.whl
    ```
-3. Open a Pull Request against the [Styx registry repository](https://github.com/Ch-aOS-Ch/styx) updating `registry.yaml`:
+3. Open a Pull Request against the [Styx registry repository](https://gitlab.com/Ch-aOS/styx) updating `registry.yaml`:
 
 ```yaml
 styx:
@@ -75,4 +75,4 @@ styx:
 2. **Open Source Mandate**: All listed Souls must link to public, inspectable source code repositories.
 3. **Signed Commits**: Registry modifications must be made with cryptographically signed commits (GPG/SSH).
 4. **Strict Checksum Verification**: Every `.whl` file is validated against the immutable SHA256 `hash` declared in `registry.yaml` prior to installation, preventing upstream tampering or payload substitution.
-5. **Rootless User Installation**: Souls install into unprivileged user directories (`~/.local/share/chaos/souls/`) without requiring `sudo` or system root permissions.
+5. **Rootless User Installation**: Souls install into unprivileged user directories (`~/.local/share/chaos/plugins/`) without requiring `sudo` or system root permissions.

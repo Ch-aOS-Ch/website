@@ -53,14 +53,8 @@ class AwsEc2Isle(Isle):
     # Declare required secret keys (prompts user or queries provider)
     secrets_needed = ["aws_access_key", "aws_secret_key"]
 
-    def __init__(
-        self,
-        name: str,
-        config: dict[str, Any],
-        opts: pulumi.ResourceOptions | None = None,
-    ):
-        super().__init__(name=name, config=config, opts=opts)
-
+    def build_resources(self, config: dict[str, Any]) -> None:
+        name = self._name
         instance_type = config.get("instance_type", "t3.micro")
         ami = config.get("ami")
         key_name = config.get("key_name")
@@ -125,7 +119,7 @@ chaos check isles
 
 ## Best Practices for Isle Development
 
-1. **Always set `parent=self`**: When creating child Pulumi resources inside `__init__`, pass `opts=pulumi.ResourceOptions(parent=self)` to maintain hierarchical tracking in the Pulumi resource tree.
+1. **Always set `parent=self`**: When creating child Pulumi resources inside `build_resources()`, pass `opts=pulumi.ResourceOptions(parent=self)` to maintain hierarchical tracking in the Pulumi resource tree.
 
 2. **Sensible Defaults**: Provide fallback values for common configuration parameters (like default instance sizes or volume types).
 

@@ -12,7 +12,7 @@ A **Provider Soul** integrates Ch-aOS with an external secret manager (e.g. Bitw
 A Provider Soul is a standard Python package that:
 1. Defines a `REGISTRATION` dictionary that specifies dynamic CLI flags and subcommands.
 
-2. Implements the `Provider` abstract base class from `chaos.lib.secret_backends.base`.
+2. Implements the `Provider` abstract base class from `chaos.lib.secret_backends.providers.base`.
 
 3. Exposes the `REGISTRATION` object under the `chaos.providers` entry point group.
 
@@ -86,7 +86,7 @@ REGISTRATION = {
 
 ## 2. Implementing the `Provider` Class
 
-Subclass `Provider` (`chaos.lib.secret_backends.base.Provider`) and implement the abstract methods corresponding to your registration schema:
+Subclasses `Provider` (`chaos.lib.secret_backends.providers.base.Provider`) and implements the abstract methods corresponding to your registration schema:
 
 ```python
 # src/my_chaos_provider/main.py
@@ -100,7 +100,7 @@ from chaos.lib.args.dataclasses import (
     ResultPayload,
     SecretsExportPayload,
 )
-from chaos.lib.secret_backends.base import AuthCheck, KeyFetchCommand, Provider
+from chaos.lib.secret_backends.providers.base import AuthCheck, KeyFetchCommand, Provider
 from chaos.lib.utils import checkDep
 
 
@@ -135,7 +135,7 @@ class MyProvider(Provider):
         return "from_myprovider", "myprovider"
 
     def check_status(self) -> Tuple[bool, str]:
-        """Validates CLI installation and active authentication state."""
+        """Validates CLI installation and if it is authenticated."""
         if not checkDep("myprovider-cli"):
             raise OSError("The 'myprovider-cli' tool is required but not found in PATH.")
 
@@ -148,7 +148,7 @@ class MyProvider(Provider):
             result = subprocess.run(
                 ["myprovider-cli", "get", "secret", item_id],
                 capture_output=True,
-                text=True,
+                text=True, # I know it would be better to have it as bytearrays, but we'll have to have an immutable shtick one time or another
                 check=True,
             )
             key_content = result.stdout.strip()
@@ -174,7 +174,7 @@ class MyProvider(Provider):
     def get_key_fetch_command(
         self, item_id: str, key_type: str = ""
     ) -> KeyFetchCommand:
-        """Returns client execution descriptor for fetching keys."""
+        """Returns client execution descriptor for fetching keys. Used by the API"""
         resolved_key_type = self._resolve_key_type(key_type)
         return KeyFetchCommand(
             provider="myprovider",
@@ -206,14 +206,14 @@ Ch-aOS inspects this entry point during plugin discovery, registers your flags a
 
 ---
 
-## Ephemeral RAM-Disk Security Guarantee
+## Ephemeral In-Memory Key Session Security Guarantee
 
-The `setupEphemeralEnv()` context manager in the base `Provider` class ensures that keys fetched via `readKeys()` are written exclusively to volatile RAM disks (`/dev/shm` on Linux, volatile RAM disks on macOS) and bound to environment variables (`SOPS_AGE_KEY_FILE`, `GNUPGHOME`).
+When Ch-aOS runs an operation that needs decryption keys (including multi-provider specs combined via `fetch_all()`), keys fetched from `readKeys()` (or batched via `fetch_batch()`) are parsed into `KeyMaterial` objects and materialized inside a scoped `KeySession`.
 
-When the execution terminates or encounters an interruption, the RAM disk files and file descriptors are wiped, guaranteeing zero plaintext key persistence to non-volatile storage.
+Instead of persisting plaintext keys to disk, key backends inject them ephemerally via memory-backed descriptors / FIFOs (`/dev/fd/` or volatile temp dirs) bound to SOPS environment variables (`SOPS_AGE_KEY_FILE`, `GNUPGHOME`, etc.). When the `KeySession` exits or encounters an interruption, all descriptors and temporary files are immediately closed and wiped.
 
-:::tip[Do Not Override setupEphemeralEnv]
-Avoid overriding `setupEphemeralEnv()`. The base class handles memory lifecycle, signal traps, and cleanup logic. You only need to implement `readKeys()`, `check_status()`, and the `REGISTRATION` dictionary.
+:::tip[Don't duplicate code]
+You do not need to manage temporary files, RAM disks, or SOPS environment variables yourself. Implement `readKeys()`, `check_status()`, `get_key_fetch_command()`, and `REGISTRATION` (optionally overriding `fetch_batch()` if your provider supports batched reads), and Ch-aOS's `KeySession` handles concurrent fetching, sanitization, and cleanup automatically. Most of the provider methods will be blocked from overriding either way.
 :::
 
 ---
