@@ -44,6 +44,7 @@ In your Python package, subclass `Isle` and define your composite infrastructure
 from typing import Any
 import pulumi
 import pulumi_aws as aws
+from chaos.lib.args.dataclasses import SecretRequirement
 from chaos.lib.isles.isle import Isle
 
 
@@ -51,7 +52,15 @@ class AwsEc2Isle(Isle):
     """An Isle blueprint that provisions an AWS EC2 instance with security groups."""
 
     # Declare required secret keys (prompts user or queries provider)
-    secrets_needed = ["aws_access_key", "aws_secret_key"]
+    secrets_needed = [
+        SecretRequirement(
+            key="aws_access_key",
+            description="AWS access key ID (IAM -> Users -> Security credentials).",
+            pattern=r"AKIA[0-9A-Z]{16}",
+            aliases=["aws.access_key_id"],  # other keys accepted in secrets.yml
+        ),
+        "aws_secret_key",  # plain strings still work
+    ]
 
     def build_resources(self, config: dict[str, Any]) -> None:
         name = self._name

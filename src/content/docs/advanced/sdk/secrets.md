@@ -67,23 +67,128 @@ secrets_file, sops_file, global_config = get_sops_files(
     team=context.team
 )
 
-try:
-    # Decrypt the file! Returns the raw decrypted YAML/JSON string from RAM
-    raw_decrypted_yaml = decrypt_secrets(
-        secrets_file=secrets_file,
-        sops_file=sops_file,
-        config=global_config,
-        context=context
-    )
+# Decrypt the file! Returns a ResultPayload whose `data` is the decrypted YAML/JSON string, kept in RAM
+result = decrypt_secrets(
+    secrets_file=secrets_file,
+    sops_file=sops_file,
+    context=context,
+)
 
+if result.success:
     # Parse into an OmegaConf dictionary
-    secrets_dict = omegaconf.OmegaConf.create(raw_decrypted_yaml)
+    secrets_dict = omegaconf.OmegaConf.create(result.data)
     print(f"Database Host: {secrets_dict.databases.primary.host}")
-    print(f"Database Password: {secrets_dict.databases.primary.password}")
-
-except Exception as err:
-    print(f"Decryption failed: {err}")
+else:
+    for err in result.error:
+        print(f"[ERROR] {err}")
 ```
+
+---
+
+## Declared Secrets (`SecretRequirement`)
+
+Roles (`necessary_secret_dict_keys`) and Isles (`secrets_needed`) declare the secrets they need as plain keys or `SecretRequirement` objects (description, optional/default, `pattern`, `aliases`, `generate`; see [Declaring Secrets](../../souls/roles.md#declaring-secrets)). Everything that consumes those declarations goes through the same helpers, so you can check them yourself:
+
+```python
+from chaos.lib.args.dataclasses import SecretRequirement
+from chaos.lib.secret_backends.requirements import normalize_requirements, resolve_requirements
+
+requirements = normalize_requirements([
+    "db.password",
+    SecretRequirement(key="pin", pattern=r"\d{4}", description="4-digit PIN."),
+])
+
+# secrets_dict: the decrypted secrets (see above)
+values, errors = resolve_requirements(secrets_dict, requirements)
+# `values` maps each key to its value; `errors` lists every missing/malformed one (never the values)
+```
+
+Lookup is exact: only `.` nests, and `"."` is the whole file. `chaos.lib.secret_backends.preflight.contract_preflight` runs the same check over the **encrypted** file (SOPS never encrypts keys), so presence can be verified without any decryption key.
+
+---
+
+## Setting a Value
+
+`handleSecSet` writes one value through the engine: the file is copied, the value is set on the copy with `sops set --value-stdin` (never in process arguments) and the copy atomically replaces the original. Only the new value changes in the file.
+
+```python
+from chaos.lib.args.dataclasses import SecretsContext, SecretsSetPayload
+from chaos.lib.secrets import handleSecSet
+
+context = SecretsContext(team="my_company.my_team.backend")
+
+# A value you already have
+handleSecSet(SecretsSetPayload(key="api.token", value=token, context=context))
+
+# A generated one (same specs as `chaos secrets set --generate`)
+result = handleSecSet(SecretsSetPayload(key="rke2_token", generate="hex:32", context=context))
+
+# Existing keys are refused unless overwrite=True
+handleSecSet(SecretsSetPayload(key="api.token", value=new_token, overwrite=True, context=context))
+```
+
+To write several values at once, call the engine directly: `get_crypto_engine().set_values(context, {"a.b": 1, "c": "x"}, on_event=print)` is all-or-nothing.
+
+---
+
+## Syncing Declared Secrets
+
+`handleSecSync` is what `chaos secrets sync` runs: it collects what the given Roles and Pelago stacks declare, generates the missing secrets that have a recipe, asks for the others through `ask_value`, and writes everything at once **only if `confirm` allows it**.
+
+```python
+from chaos.lib.args.dataclasses import SecretsContext, SecretsSyncPayload
+from chaos.lib.secrets import handleSecSync
+
+result = handleSecSync(
+    SecretsSyncPayload(roles=["rke2"], stacks=["prod"], context=SecretsContext()),
+    confirm=lambda keys: True,     # allow writing these keys (None never writes)
+    ask_value=lambda req: None,    # secrets without a recipe: return a value, or None to skip
+)
+print(result.data["written"], result.data["pending"], result.error)
+```
+
+`chaos.lib.secret_backends.sync.sync_secrets` is the underlying function, used by `apply` and `provision` right after decrypting: pass it the context, the declarations, the decrypted secrets dict (updated in place) and, to avoid fetching keys twice, the session returned by `decrypt_for_sync`.
+
+---
+
+## Secret Generators
+
+`generate` specs are resolved by `chaos.lib.secret_backends.generators.factory`:
+
+```python
+from chaos.lib.secret_backends.generators.factory import generate_value
+
+generate_value("hex:32")                                              # like `openssl rand -hex 32`
+generate_value("password:24")
+generate_value({"type": "password", "length": 24, "charset": "ascii"})
+generate_value("ssh_private_key")                                     # {"private": ..., "public": ...}
+```
+
+Built-in types: `password` (`length`, `charset`: `alphanumeric`/`safe`/`ascii`), `hex` (`bytes`), `base64` (`bytes`), `uuid` and `ssh_private_key` (`algorithm`: `ed25519`/`rsa`, `bits`).
+
+To add a type, create `chaos/lib/secret_backends/generators/<type>.py` with a `<Type>Generator` class (e.g. `wireguard_private_key.py` → `WireguardPrivateKeyGenerator`). It is picked up by name, with no registration, and shows up in `chaos secrets set --generate <tab>`:
+
+```python
+from collections.abc import Mapping
+from typing import Any
+
+from chaos.lib.secret_backends.generators.generator import SecretGenerator, int_range
+
+
+class HexGenerator(SecretGenerator):
+    options = {"bytes": int}   # allowed options and their types
+    shorthand = "bytes"        # what "hex:32" fills
+
+    def _validate(self, options: Mapping[str, Any]) -> list[str]:
+        return int_range(options, "bytes", 1, 4096)
+
+    def generate(self, options: Mapping[str, Any]) -> str:
+        import secrets
+
+        return secrets.token_hex(options.get("bytes", 32))
+```
+
+Values are produced in memory only; `generate` may return a string or a `dict[str, str]` (stored as a mapping).
 
 ---
 

@@ -278,7 +278,9 @@ When `-A / --apply` is executed:
 
 Pelago seamlessly integrates with Ch-aOS' [SOPS-based secret engine](../commands/secrets.md).
 
-- **Declaring required secrets:** Resources and Isles can specify `secrets_needed: [api_token, db_password]`.
+- **Declaring required secrets:** Isles declare the secrets they depend on internally (`secrets_needed` on the Isle class). Plain resources reference secrets directly via `${secrets:key}` interpolation.
+- **Finding them:** the declared key is the literal key in your secrets file (only `.` nests), optionally with `aliases`; it is also the key set in the Pulumi stack config. Same rule as Roles, no fuzzy matching.
+- **Missing secrets:** checked before Pulumi runs. Those with a `generate` recipe can be created and saved on the spot (see [`chaos secrets sync`](../commands/secrets.md#secrets-sync)); anything else stops the run before any stack is touched.
 - **Decrypting and passing secrets:** Adding `-s / --secrets` (or ephemeral providers like `--from-bw` or `--from-op`) decrypts the necessary credentials and securely injects them into the Pulumi stack configuration and environment without persisting plaintext to disk.
 
 ```bash

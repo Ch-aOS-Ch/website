@@ -89,6 +89,10 @@ Ch-aOS includes built-in first-class integrations for some of the industry's lea
 
 - Supports standard `bw`, accelerated `rbw`, and Machine-to-Machine Bitwarden Secrets Manager (`bws`).
 
+:::caution
+`bws secret create` only accepts the secret value as a command-line argument. During a `bws` export the key is briefly visible to other processes on the machine (e.g. via `ps`). Prefer `bw`, `rbw` or `op` for exports on shared machines. Imports (fetching keys) are not affected.
+:::
+
 ```bash
 # Ephemeral decryption with Bitwarden item
 chaos apply system --secrets -b "9d8e7f6a-..." "age"

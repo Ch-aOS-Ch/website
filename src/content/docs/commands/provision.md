@@ -88,7 +88,7 @@ chaos provision up dev my-cloud --dry -A nginx
 
 ### Skip Confirmations (`-y`, `-ikwid`, `--i-know-what-im-doing`)
 
-Skips all interactive confirmations during provisioning, teardown, and role application. Required for non-interactive CI/CD pipelines.
+Skips all interactive confirmations during provisioning, teardown, and role application, including saving missing secrets that can be generated. Required for non-interactive CI/CD pipelines.
 
 ```bash
 chaos provision down dev my-cloud -y
@@ -116,24 +116,33 @@ echo "$SUDO_PASS" | chaos provision up prod my-cloud -A packages -y -w
 
 Cloud provisioning and system configuration often require sensitive credentials (cloud provider tokens, SSH private keys, database root passwords, API keys). Pelago integrates directly with Ch-aOS' [SOPS secret management](./secrets.md) and [Secret Provider plugins](../advanced/providers.md).
 
-### 1. Declaring Required Secrets in Ch-obolo
+### 1. Required Secrets
 
-You can declare required secrets directly on any Pelago resource entry using `secrets_needed:`:
+Isles declare the secrets they depend on internally (`secrets_needed` on the Isle class), so your Ch-obolo never has to list them. Just pass `-s` (or a provider) and Pelago hands each Isle the keys it asked for:
 
 ```yaml
 pelago:
   - name: "prod-cluster"
-    isle: "aws-eks"
-    secrets_needed: # <~ btw, this works with non-isle resources too
-      - "aws_access_key_id"
-      - "aws_secret_access_key"
-      - "cluster_admin_password"
+    isle: "aws-eks" # <~ the Isle already knows it needs AWS credentials
     config:
       region: "us-east-1"
       node_count: 3
 ```
 
-Installed Isle blueprints can also declare `secrets_needed` internally.
+Plain (non-Isle) resources reference secrets directly through interpolation, described below.
+
+**How the keys are found.** Pelago uses exactly the same rule as Roles: the key an Isle declares is the key you write in your secrets file, and only `.` nests. There is no guessing between similar names:
+
+```yaml
+# secrets.yml
+proxmoxve:apiToken: "root@pam!ci=..."   # an Isle declaring "proxmoxve:apiToken" reads this literal key
+aws:
+  access_key_id: "AKIA..."              # an Isle declaring "aws.access_key_id" reads this nested key
+```
+
+An Isle may also accept alternative keys (`aliases` in its declaration), tried in order. The declared key is also the name the value gets in the Pulumi stack config.
+
+**Before Pulumi runs**, every secret the Isles declare is checked. A missing secret with a `generate` recipe can be created and saved on the spot (asked on a terminal, saved directly with `-y`, never saved without a terminal); anything else that is missing or malformed stops the run before any stack is touched. See [`chaos secrets sync`](./secrets.md#secrets-sync) to create everything up front.
 
 ### 2. Secret & Variable Interpolation (`${secrets:...}`)
 
@@ -144,8 +153,6 @@ Pelago supports explicit `${secrets:secret_name}` and variable interpolation in 
   pelago:
     - name: "database"
       type: "aws:rds:Instance"
-      secrets_needed:
-        - "db_master_password"
       properties:
         instanceClass: "db.t3.micro"
         allocatedStorage: 20

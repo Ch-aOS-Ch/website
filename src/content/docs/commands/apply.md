@@ -11,30 +11,32 @@ Under the hood, Ch-aOS leverages `pyinfra` as its orchestration core while wrapp
 
 ---
 
-## The 9-Phase Execution Lifecycle
+## The 10-Phase Execution Lifecycle
 
-When you execute `chaos apply`, the command progresses through 9 distinct operational phases:
+When you execute `chaos apply`, the command progresses through 10 distinct operational phases:
 
 1. **Configuration Resolution (`get_configs`)**: Resolves the active team workspace (`company.team.group`), active Ch-obolo path (or explicit `-c <chobolo>` override), `.sops.yaml`, and secrets files.
 
 2. **Recursive Alias Expansion (`resolve_aliases`)**: Expands shorthand tags defined by installed Souls (e.g., `pkgs` -> `system_packages`, `usr` -> `users`).
 
-3. **Dependency & Secret Pre-Flight (`gather_apply`)**: Validates that all required Ch-obolo keys (`necessary_chobolo_keys`) and secrets (`necessary_secrets`) exist before modifying any host. If a role requires secrets and `--secrets` was omitted, Ch-aOS prompts for provider decryption.
+3. **Dependency & Secret Pre-Flight (`gather_apply`)**: Loads the Roles and collects what they declare: Ch-obolo keys (`necessary_chobolo_keys`) and secrets (`necessary_secret_dict_keys`). If a role requires secrets and `--secrets` was omitted, Ch-aOS asks whether to provide them.
 
 4. **Dynamic Fleet Discovery (`gather_fleet`)**: If running in fleet mode (`-f / --fleet`), loads [Boats](../advanced/boats.md) to discover inventory hosts and conducts parallel connectivity health checks.
 
-5. **Pyinfra State Initialization (`setup_pyinfra`)**: Configures concurrency mode, sudo authentication, applies Paramiko encoding safety patches, and binds the [Limani database plugin](../souls/limani.md) for telemetry.
+5. **Secret Decryption & Sync (`prepare_role_secrets`)**: With `--secrets`, decrypts the secrets file in memory (fetching provider keys once) and checks every secret the Roles declare, presence and format, in a single pass and **before any SSH connection is opened**. Missing secrets with a `generate` recipe can be created and saved on the spot (see [Secrets](#secrets--authentication)); anything else that is missing or malformed stops the run here, with every problem listed at once.
 
-6. **Context Inspection (`run_context`)**: Executes `role.get_context(state, host, chobolo, secrets)`. Secret values are automatically tracked to ensure they are masked across stdout and audit logs.
+6. **Pyinfra State Initialization (`setup_pyinfra`)**: Configures concurrency mode, sudo authentication, applies Paramiko encoding safety patches, and binds the [Limani database plugin](../souls/limani.md) for telemetry.
 
-7. **Delta Diffing (`run_delta`)**: Calls `role.delta(context)` returning a typed `Delta(to_add=..., to_remove=..., metadata=...)` object, rendering a visual diff in the terminal.
+7. **Context Inspection (`run_context`)**: Executes `role.get_context(state, host, chobolo, secrets)`. Secret values are automatically tracked to ensure they are masked across stdout and audit logs.
 
-8. **Plan & Execution (`run_plan` & `execute_plans`)**:
+8. **Delta Diffing (`run_delta`)**: Calls `role.delta(context)` returning a typed `Delta(to_add=..., to_remove=..., metadata=...)` object, rendering a visual diff in the terminal.
+
+9. **Plan & Execution (`run_plan` & `execute_plans`)**:
    - In dry-run mode (`-d / --dry`), execution halts here after printing the delta.
 
    - In apply mode, calls `role.plan(state, host, delta)` and runs pyinfra operations across target hosts.
 
-9. **Teardown & Audit Logbook (`teardown_pyinfra`)**: Displays execution metrics, records audit logs via Limani, optionally dumps JSON telemetry (`-x / --export-logs`), and unmounts all in-memory ephemeral key mounts.
+10. **Teardown & Audit Logbook (`teardown_pyinfra`)**: Displays execution metrics, records audit logs via Limani, optionally dumps JSON telemetry (`-x / --export-logs`), and unmounts all in-memory ephemeral key mounts.
 
 ---
 
@@ -58,7 +60,7 @@ chaos apply usr pkgs
 
 - `-N, --no-wait`: Runs operations concurrently across all fleet hosts in parallel.
 
-- `-y, -ikwid, --i-know-what-im-doing`: Bypasses all interactive confirmation prompts.
+- `-y, -ikwid, --i-know-what-im-doing`: Bypasses all interactive confirmation prompts, including saving missing secrets that can be generated (see below).
 
 ```bash
 # Preview changes safely
@@ -70,6 +72,11 @@ chaos apply database_migration -f --serial
 
 ### Secrets & Authentication
 - `-s, --secrets`: Signals that executed roles require decrypted secrets. Decrypts credentials into volatile RAM for the duration of the command.
+
+  Before connecting to any host, every secret the Roles declare is checked (presence and format). When one is missing:
+
+  - **It has a `generate` recipe** (e.g. the RKE2 join token): you are asked whether to generate it and save it to the secrets file. With `-y` it is saved without asking; with no terminal to ask (e.g. CI) nothing is saved and the run stops, telling you how to create it. Once saved, later runs just use it.
+  - **It has no recipe**: the run stops and lists it, with its description. Create it with [`chaos secrets set`](./secrets.md#secrets-set) or [`chaos secrets sync`](./secrets.md#secrets-sync).
 
 - `-p, --provider [NAME]`: Use a configured Secret Provider (Bitwarden, Doppler, Infisical, 1Password) for zero-disk key retrieval.
 

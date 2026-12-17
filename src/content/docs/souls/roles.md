@@ -152,10 +152,42 @@ While skipping `get_context` and `delta` is allowed, adhering to the 3-stage lif
 
 ---
 
+## Declaring Secrets
+
+Roles (`necessary_secret_dict_keys`) and Isles (`secrets_needed`) declare the secrets they depend on. Each entry is either a plain key or a `SecretRequirement`:
+
+```python
+from chaos.lib.args.dataclasses import SecretRequirement
+
+necessary_secret_dict_keys = [
+    "db.password",  # plain key: required, no extra metadata
+    SecretRequirement(
+        key="api_token",
+        description="API token for X (Settings -> Tokens).",  # shown in prompts and errors
+        pattern=r"tok_[A-Za-z0-9]{32}",  # validated before running; the value is never printed
+        aliases=["x.token"],  # other keys accepted in secrets.yml, tried in order
+    ),
+    SecretRequirement(key="verify_tls", required=False, default=True),
+    SecretRequirement(key="cluster_token", generate="hex:32"),  # or {"type": "password", "length": 24}
+]
+```
+
+| Field | Meaning |
+| :--- | :--- |
+| `key` | The key exactly as written in `secrets.yml`. Only `.` nests (`"db.password"` is `db: {password: ...}`); `"."` is the whole file. For Isles it is also the Pulumi config key. |
+| `description` | What the secret is and where to get it. |
+| `required` | When `False`, a missing secret is not an error: `default` is used if set, otherwise the key is left out. |
+| `default` | Value for an optional secret that is missing. |
+| `pattern` | Regex the value must fully match. |
+| `generate` | How the value can be generated, as a short form (`"uuid"`, `"hex:32"`, `"password:24"`) or a mapping with `type` and options. Types: `password` (`length`, `charset`: `alphanumeric`/`safe`/`ascii`), `hex` (`bytes`), `base64` (`bytes`), `uuid`, `ssh_private_key` (`algorithm`: `ed25519`/`rsa`, `bits`). Use it with `chaos secrets set <key> --generate <spec>`. |
+| `aliases` | Alternative keys, looked up with the same rule. |
+
+Roles and Isles resolve secrets with exactly the same rule, and every missing or malformed secret is reported at once.
+
 ## SDK Tips & Best Practices
 
 1. **Immediate Execution during Context Gathering**: If you need to evaluate dynamic system conditions before generating the plan, you can query facts immediately using `host.get_fact(Command, 'command')` inside `get_context()`.
 
 2. **Declarative Idempotency**: Always calculate changes in `delta()` using sets (`target - existing`). This ensures your role only runs operations when actual differences exist.
 
-3. **Secret Injection**: Specify `needs_secrets=True` and `necessary_secret_dict_keys=["my_key"]` in your constructor. Ch-aOS will ensure decrypted secrets are safely injected in-memory into the `secrets` dictionary passed to `get_context()`.
+3. **Secret Injection**: Specify `needs_secrets=True` and `necessary_secret_dict_keys=["my_key"]` (or `SecretRequirement` objects, see [Declaring Secrets](#declaring-secrets)) in your constructor. Ch-aOS will ensure decrypted secrets are safely injected in-memory into the `secrets` dictionary passed to `get_context()`.

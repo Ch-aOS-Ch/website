@@ -120,6 +120,85 @@ chaos secrets cat aws.access_key_id aws.secret_access_key -j
 
 ---
 
+## `secrets set`
+
+Sets one value in the encrypted secrets file without opening an editor. The value never goes through your shell history or the process list: it comes from a hidden prompt, from stdin, or is generated in memory. Only the new value changes in the file (the other ciphertexts are untouched, so diffs stay small), and the write is atomic: if anything fails, the file is left unchanged.
+
+**Usage:**
+```bash
+# Prompt for the value (hidden, asked twice)
+chaos secrets set db.password
+
+# Pipe it in, e.g. in CI
+vault read -field=token secret/api | chaos secrets set api.token --stdin
+
+# Generate it (here, the RKE2 join token)
+chaos secrets set rke2_token --generate hex:32
+
+# Replace an existing key without asking
+chaos secrets set db.password -y
+```
+
+**Options:**
+- `key`: Where to set the value. Only `.` nests (`db.password` is `db: {password: ...}`), the same rule Roles and Isles use.
+
+- `--stdin`: Read the value from stdin (one trailing newline is stripped).
+
+- `-g, --generate <SPEC>`: Generate the value: `uuid`, `hex:<bytes>`, `base64:<bytes>`, `password:<length>`, `ssh_private_key` (stored as `{private, public}`), or a JSON spec such as `'{"type": "password", "length": 24, "charset": "ascii"}'`.
+
+  When `apply` or `provision` stops because a declared secret is missing, the error already shows the `chaos secrets set ... --generate ...` command for secrets that declare a recipe. Neither of them writes to your secrets file.
+
+- `-y, --overwrite`: Replace an existing key without asking.
+
+- `-t, --team <TEAM>`: Target team scope.
+
+- `-S, --sops-file <PATH>`: Override path to `.sops.yaml`.
+
+- `-F, --secrets-file <PATH>`: Override path to secrets file.
+
+- Provider flags.
+
+:::note
+Setting a key below an existing value (e.g. `db.password.x` when `db.password` is a string) is refused, since it would replace that value.
+:::
+
+---
+
+## `secrets sync`
+
+Creates the secrets your Roles and Pelago stacks declare but that are missing from the secrets file. Secrets that declare a `generate` recipe (e.g. the RKE2 join token) are generated; the others are asked for on a terminal, showing their description. Everything is validated first and then written at once, atomically, after you confirm. Secret values are never printed.
+
+**Usage:**
+```bash
+# Create what the rke2 and users Roles need
+chaos secrets sync rke2 users
+
+# Include the Isles of one or more Pelago stacks
+chaos secrets sync rke2 --stacks prod staging
+
+# Don't ask before saving (secrets without a recipe are still asked for on a terminal)
+chaos secrets sync rke2 -y
+```
+
+**Options:**
+- `roles`: Zero or more Role names (same as `chaos apply`).
+
+- `--stacks <STACK>...`: Pelago stacks whose Isles' secrets should be synced.
+
+- `-y, -ikwid, --i-know-what-im-doing`: Save without asking.
+
+- `-c, --chobolo <PATH>`: Ch-obolo holding the stacks (defaults to the global config).
+
+- `-t, --team <TEAM>`, `-S, --sops-file <PATH>`, `-F, --secrets-file <PATH>`: Target files.
+
+- Provider flags.
+
+:::note
+`chaos apply -s` and `chaos provision ... -s` run the same sync before connecting to any host or touching any stack: a missing secret with a `generate` recipe is offered for creation (saved without asking with `--i-know-what-im-doing`; never saved when there is no terminal). Through the API, set `"generate_missing": true` in the request body to allow it; the preflights list such keys under `contract.generatable`. Secrets without a recipe still fail the run.
+:::
+
+---
+
 ## Key Management & Rotation
 
 Ch-aOS supports four cryptographic key backends:
