@@ -202,7 +202,7 @@ Values are produced in memory only; `generate` may return a string or a `dict[st
 
 ## Programmatic Key Rotation & Management
 
-You can automate security workflows—such as adding a developer's public key upon onboarding or updating key groups in CI/CD pipelines—using the Lib handlers:
+You can automate security workflows such as adding a developer's public key upon onboarding or updating key groups in CI/CD pipelines—using the Lib handlers:
 
 ```python
 from chaos.sdk.core import SecretsContext
@@ -213,7 +213,6 @@ context = SecretsContext(
     i_know_what_im_doing=True
 )
 
-# Define rotation payload for an Age public key
 payload = SecretsRotatePayload(
     type="age",
     keys=["age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p"],
