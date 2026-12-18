@@ -2,7 +2,7 @@
 title: "Welcome to the Ch-aOS Project Suite"
 ---
 
-**Ch-aOS** is an open-source Python SDK and CLI suite that unifies **Pyinfra**, **Pulumi/Terraform**, and **RAM-only SOPS** into a single declarative YAML + Python workflow. Start by configuring your own local machine, then scale smoothly to SSH fleets and provisioned cloud or bare-metal clusters without glue scripts.
+**Ch-aOS** is an open-source Python SDK and CLI suite that unifies **Pyinfra**, **Pulumi/Terraform**, and **SOPS** into a single declarative YAML + Python workflow. Start by configuring your own local machine, then scale smoothly to SSH fleets and provisioned cloud or bare-metal clusters without glue scripts.
 
 ## Core Principles
 
