@@ -1,18 +1,18 @@
 ---
-title: "Fleet Management and Boats via SDK"
+title: "Fleet Management and Boats via the Lib"
 ---
 
-Managing a single host via the SDK is straightforward, but what if you want to orchestrate a dynamic fleet of servers fetched from AWS, GCP, or a custom internal API? 
+Managing a single host via the Lib is straightforward, but what if you want to orchestrate a dynamic fleet of servers fetched from AWS, GCP, or a custom internal API? 
 
-In the Ch-aOS SDK, this is handled by **Boats**. Boats are Python classes that dynamically mutate your global configuration to inject hosts into the Pyinfra inventory before execution begins.
+In the Ch-aOS Lib, this is handled by **Boats**. Boats are Python classes that dynamically mutate your global configuration to inject hosts into the Pyinfra inventory before execution begins.
 
 ## Understanding the Fleet Lifecycle
 
-When using the SDK, the resolution of fleets and boats happens *before* Pyinfra is initialized. The goal is to take a base configuration (from your `Ch-obolo`) and let the Boats append their dynamically discovered hosts.
+When using the Lib, the resolution of fleets and boats happens *before* Pyinfra is initialized. The goal is to take a base configuration (from your `Ch-obolo`) and let the Boats append their dynamically discovered hosts.
 
 ### 1. The Configuration Structure
 
-Your SDK script will usually start with a base configuration dictionary (often loaded via `OmegaConf`):
+Your script will usually start with a base configuration dictionary (often loaded via `OmegaConf`):
 
 ```python
 from omegaconf import OmegaConf
@@ -35,20 +35,20 @@ base_config = OmegaConf.create({
 
 ### 2. Resolving the Fleet
 
-The SDK provides a helper function `gather_fleet` in the `chaos.lib.apply` module. This function automatically loads the required Boat Souls, executes their logic, and merges the resulting hosts into a unified list.
+The Lib provides a helper function for this, `gather_fleet` (imported from `chaos.sdk.apply`). This function automatically loads the required Boat Souls, executes their logic, and merges the resulting hosts into a unified list.
 
 ```python
-from chaos.lib.apply import gather_fleet
-from chaos.lib.args.dataclasses import ApplyPayload, SecretsContext
+from chaos.sdk.core import SecretsContext
+from chaos.sdk.apply import ApplyPayload, gather_fleet
 
 payload = ApplyPayload(
-    update_Souls=False,
+    update_plugins=False,
     i_know_what_im_doing=True, # Skips fallback prompts
     dry=False,
     verbose=0,
     v=0,
     tags=["services"],
-    fleet=True, # Crucial: Tells the SDK we want to run in fleet mode
+    fleet=True, # Crucial: Tells the Lib we want to run in fleet mode
     secrets_context=SecretsContext()
 )
 
@@ -77,7 +77,7 @@ print(f"Targeting hosts: {payload.target_hosts}")
 Once the `payload.target_hosts` is populated, the rest of the orchestration lifecycle remains exactly the same as a single-node run! The `setup_pyinfra` function will read `payload.target_hosts` and correctly construct the `pyinfra.api.inventory.Inventory`.
 
 ```python
-from chaos.lib.apply import setup_pyinfra
+from chaos.sdk.apply import setup_pyinfra
 
 setup_result = setup_pyinfra(payload)
 if setup_result.success:
@@ -91,4 +91,4 @@ if setup_result.success:
 
 By handling Boats programmatically, you can inject configuration dynamically instead of relying on a static `Ch-obolo` file. 
 
-For instance, if your Python API receives a webhook from an autoscaling group indicating that 3 new instances were launched, you can construct a `base_config` dictionary in memory with those specific IPs, run the orchestration via the SDK, and provision the new servers instantly—all without ever touching the filesystem!
+For instance, if your Python API receives a webhook from an autoscaling group indicating that 3 new instances were launched, you can construct a `base_config` dictionary in memory with those specific IPs, run the orchestration via the Lib, and provision the new servers instantly—all without ever touching the filesystem!

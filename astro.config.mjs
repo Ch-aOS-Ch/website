@@ -97,14 +97,26 @@ export default defineConfig({
               label: 'SDK',
               items: [
                 { label: 'Overview', slug: 'advanced/sdk/overview' },
-                { label: 'Orchestration', slug: 'advanced/sdk/orchestration' },
-                { label: 'Fleet Management', slug: 'advanced/sdk/fleet' },
-                { label: 'Interfaces and Flags', slug: 'advanced/sdk/interfaces_and_flags' },
                 { label: 'Secrets', slug: 'advanced/sdk/secrets' },
                 { label: 'Ramble', slug: 'advanced/sdk/ramble' },
+                { label: 'Team', slug: 'advanced/sdk/team' },
+                { label: 'System', slug: 'advanced/sdk/system' },
+                { label: 'Apply', slug: 'advanced/sdk/apply' },
+                { label: 'Provision', slug: 'advanced/sdk/provision' },
+              ]
+            },
+            {
+              label: 'Lib',
+              items: [
+                { label: 'Overview', slug: 'advanced/lib/overview' },
+                { label: 'Orchestration', slug: 'advanced/lib/orchestration' },
+                { label: 'Fleet Management', slug: 'advanced/lib/fleet' },
+                { label: 'Interfaces and Flags', slug: 'advanced/lib/interfaces_and_flags' },
+                { label: 'Secrets', slug: 'advanced/lib/secrets' },
+                { label: 'Ramble', slug: 'advanced/lib/ramble' },
                 {
                   label: 'Reference',
-                  items: [{ autogenerate: { directory: 'advanced/sdk/reference' } }],
+                  items: [{ autogenerate: { directory: 'advanced/lib/reference' } }],
                 }
               ]
             }

@@ -75,7 +75,7 @@ chaos apply database_migration -f --serial
 
   Before connecting to any host, every secret the Roles declare is checked (presence and format). When one is missing:
 
-  - **It has a `generate` recipe** (e.g. the RKE2 join token): you are asked whether to generate it and save it to the secrets file. With `-y` it is saved without asking; with no terminal to ask (e.g. CI) nothing is saved and the run stops, telling you how to create it. Once saved, later runs just use it.
+  - **It has a `generate` recipe** (e.g. the RKE2 join token): you are asked, together with the other questions at the start, whether to generate it and save it to the secrets file. With `-y` it is saved without asking; with no terminal to ask (e.g. CI) nothing is saved, the output says it can be generated, and the run stops since the secret is still missing. Once saved, later runs just use it.
   - **It has no recipe**: the run stops and lists it, with its description. Create it with [`chaos secrets set`](./secrets.md#secrets-set) or [`chaos secrets sync`](./secrets.md#secrets-sync).
 
 - `-p, --provider [NAME]`: Use a configured Secret Provider (Bitwarden, Doppler, Infisical, 1Password) for zero-disk key retrieval.

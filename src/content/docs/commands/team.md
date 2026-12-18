@@ -8,7 +8,7 @@ The `chaos team` subsystem provides a structured way to manage and share Ch-aOS 
 A team repository is a version-controlled Git repository containing:
 - `.chaos.yml`: Team and company metadata.
 
-- `sops-config.yml`: SOPS encryption rules configured with multi-recipient [Shamir Secret Sharing](../advanced/sdk/secrets.md).
+- `sops-config.yml`: SOPS encryption rules configured with multi-recipient [Shamir Secret Sharing](../advanced/lib/secrets.md).
 
 - `secrets/`: Encrypted team secrets.
 

@@ -1,281 +1,107 @@
 ---
-title: "Managing Secrets via SDK"
-description: "Programmatic secrets management, in-memory decryption, and key rotation using the Ch-aOS Python SDK."
+title: "Secrets"
 ---
 
-Handling secrets programmatically can be delicate. You want to enforce strict encryption, prevent credential leakage into logs or stack traces, and eliminate unencrypted plaintext files from disk.
+`SecretsClient` works with the encrypted secrets file (SOPS) and the keys that can decrypt it. Values are never printed and never passed through process arguments: they go through stdin and memory only.
 
-The Ch-aOS Python SDK exposes its complete cryptographic engine directly to your Python applications, allowing you to decrypt YAML/JSON secrets files on the fly, fetch keys from external providers (Bitwarden, Doppler, Infisical, 1Password), and manage key rotation programmatically.
-
----
-
-## The Secrets Context (`SecretsContext`)
-
-Every secret operation in the SDK is parameterized through a `SecretsContext` DTO. This payload defines the environment, team scope, file overrides, and ephemeral provider configuration.
+## Reading
 
 ```python
-from chaos.lib.args.dataclasses import SecretsContext, ProviderConfigPayload
+from chaos.sdk.secrets import SecretsClient
 
-# 1. Standard context for local workspace
-local_context = SecretsContext(
-    team=None,
-    sops_file_override=None,
-    secrets_file_override=None,
-    i_know_what_im_doing=True # Skips interactive confirmation prompts
-)
+secrets = SecretsClient(team="acme.dev.ops")
 
-# 2. Context with a configured provider (e.g., Bitwarden via alias)
-# optional
-provider_cfg = ProviderConfigPayload(
-    provider="bw.age", # Resolves provider alias from ~/.config/chaos/config.yml
-    ephemeral_provider_args=None
-)
-
-# 3. Context with dynamic ephemeral arguments (e.g., Doppler or 1Password)
-advanced_context = SecretsContext(
-    team="my_company.my_team.backend",
-    provider_config=ProviderConfigPayload(
-        provider=None,
-        ephemeral_provider_args={"from_dp": ("core-infra/prd/AGE_KEY", "age")}
-    ),
-    i_know_what_im_doing=True
-)
+token = secrets.get("rke2_token").data                      # one value
+creds = secrets.get(["db.user", "db.password"]).data        # {key: value}
+port = secrets.get("db.port", default="5432").data          # fallback when missing
 ```
 
----
+- `get(keys, default=...)`: a `str` key returns the value, a list returns `{key: value}`. A missing key fails the call, unless you give a `default`.
+- `cat(keys)`: the same lookup, as `data["values"]`, a list of `(key, value)` pairs.
+- `get_all()`: the whole decrypted file.
+- `has(key)`: whether the key exists. It reads the encrypted file only (SOPS keys are plain text), so it needs no decryption keys at all.
 
-## Decrypting Secrets on the Fly
+Keys are paths: `db.password` is `password` inside `db`. Only the dot nests, so literal keys like `proxmoxve:apiToken` work as they are written in the file.
 
-The primary use case is decrypting secrets files directly into memory to instantiate runtime configurations without persisting credentials to disk.
-
-The `decrypt_secrets` helper handles path resolution, provider authentication, volatile memory buffers, and SOPS execution under the hood:
+## Writing
 
 ```python
-import omegaconf
-from chaos.lib.args.dataclasses import SecretsContext
-from chaos.lib.secret_backends.utils import decrypt_secrets, get_sops_files
+from chaos.sdk.secrets import SecretsClient
 
-context = SecretsContext(team="my_company.my_team.backend")
+secrets = SecretsClient(team="acme.dev.ops")
 
-# Resolve full file paths and global config
-# This exists so we can use these loaded files
-# in other operations (so you don't need to
-#   re-load them, which is expensive (IO))
-secrets_file, sops_file, global_config = get_sops_files(
-    sops_file_override=context.sops_file_override,
-    secrets_file_override=context.secrets_file_override,
-    team=context.team
-)
-
-# Decrypt the file! Returns a ResultPayload whose `data` is the decrypted YAML/JSON string, kept in RAM
-result = decrypt_secrets(
-    secrets_file=secrets_file,
-    sops_file=sops_file,
-    context=context,
-)
-
-if result.success:
-    # Parse into an OmegaConf dictionary
-    secrets_dict = omegaconf.OmegaConf.create(result.data)
-    print(f"Database Host: {secrets_dict.databases.primary.host}")
-else:
-    for err in result.error:
-        print(f"[ERROR] {err}")
+secrets.set_value("api.token", value="s3cr3t")
+secrets.set_value("rke2_token", generate="hex:32")
+secrets.set_value("db.password", generate={"type": "password", "length": 40}, overwrite=True)
 ```
 
----
+`set_value` writes one key: the `value` you give, or one made by a generator. Existing keys are only replaced with `overwrite=True`. The file is decrypted once, changed in memory and encrypted once, then swapped atomically.
 
-## Declared Secrets (`SecretRequirement`)
+Generators, as a short form (`"hex:32"`) or a mapping:
 
-Roles (`necessary_secret_dict_keys`) and Isles (`secrets_needed`) declare the secrets they need as plain keys or `SecretRequirement` objects (description, optional/default, `pattern`, `aliases`, `generate`; see [Declaring Secrets](../../souls/roles.md#declaring-secrets)). Everything that consumes those declarations goes through the same helpers, so you can check them yourself:
+| Type | Options |
+|---|---|
+| `password` | `length` (default 32), `charset` (`alphanumeric`, `safe` or `ascii`) |
+| `hex` | `bytes` (default 32, so 64 characters) |
+| `base64` | `bytes` (default 32, so 44 characters) |
+| `uuid` | none |
+| `ssh_private_key` | `algorithm` (`ed25519` by default, or `rsa`), `bits` (rsa only). Stores both the private and the public key. |
+
+## One key lookup for many calls
+
+Fetching decryption keys can be slow (a password manager CLI, a Vault login). `session()` fetches them once and reuses them for every call inside the block:
 
 ```python
-from chaos.lib.args.dataclasses import SecretRequirement
-from chaos.lib.secret_backends.requirements import normalize_requirements, resolve_requirements
+from chaos.sdk.secrets import SecretsClient
 
-requirements = normalize_requirements([
-    "db.password",
-    SecretRequirement(key="pin", pattern=r"\d{4}", description="4-digit PIN."),
-])
-
-# secrets_dict: the decrypted secrets (see above)
-values, errors = resolve_requirements(secrets_dict, requirements)
-# `values` maps each key to its value; `errors` lists every missing/malformed one (never the values)
+with SecretsClient(team="acme.dev.ops", providers=["bw.age"]).session() as sec:
+    sec.set_value("api.token", generate="hex:32")
+    token = sec.get("api.token").data
 ```
 
-Lookup is exact: only `.` nests, and `"."` is the whole file. `chaos.lib.secret_backends.preflight.contract_preflight` runs the same check over the **encrypted** file (SOPS never encrypts keys), so presence can be verified without any decryption key.
+## Syncing what Roles and Isles declare
 
----
-
-## Setting a Value
-
-`handleSecSet` writes one value through the engine: the file is copied, the value is set on the copy with `sops set --value-stdin` (never in process arguments) and the copy atomically replaces the original. Only the new value changes in the file.
+Roles and Pelago Isles declare the secrets they need. `sync` creates the ones that are missing: the ones with a generator are generated (only if you say so), the others are asked for.
 
 ```python
-from chaos.lib.args.dataclasses import SecretsContext, SecretsSetPayload
-from chaos.lib.secrets import handleSecSet
+import os
 
-context = SecretsContext(team="my_company.my_team.backend")
+from chaos.sdk.secrets import SecretsClient
 
-# A value you already have
-handleSecSet(SecretsSetPayload(key="api.token", value=token, context=context))
+secrets = SecretsClient(team="acme.dev.ops")
+params = {"roles": ["rke2"], "stacks": ["dev"]}
 
-# A generated one (same specs as `chaos secrets set --generate`)
-result = handleSecSet(SecretsSetPayload(key="rke2_token", generate="hex:32", context=context))
+request = secrets.gather("sync", **params)
+for field in request.fields if request else []:
+    if field.name == "generate_missing":
+        params["generate_missing"] = True
+    elif field.name == "values":
+        key = field.metadata["key"]
+        params.setdefault("values", {})[key] = os.environ[key.upper().replace(".", "_")]
 
-# Existing keys are refused unless overwrite=True
-handleSecSet(SecretsSetPayload(key="api.token", value=new_token, overwrite=True, context=context))
+result = secrets.sync(**params)
 ```
 
-To write several values at once, call the engine directly: `get_crypto_engine().set_values(context, {"a.b": 1, "c": "x"}, on_event=print)` is all-or-nothing.
+`generate_missing` is never turned on for you, not even by `i_know_what_im_doing`: generating and saving secrets is always an explicit answer.
 
----
-
-## Syncing Declared Secrets
-
-`handleSecSync` is what `chaos secrets sync` runs: it collects what the given Roles and Pelago stacks declare, generates the missing secrets that have a recipe, asks for the others through `ask_value`, and writes everything at once **only if `confirm` allows it**.
+## Keys and the sops configuration
 
 ```python
-from chaos.lib.args.dataclasses import SecretsContext, SecretsSyncPayload
-from chaos.lib.secrets import handleSecSync
+from chaos.sdk.secrets import SecretsClient
 
-result = handleSecSync(
-    SecretsSyncPayload(roles=["rke2"], stacks=["prod"], context=SecretsContext()),
-    confirm=lambda keys: True,     # allow writing these keys (None never writes)
-    ask_value=lambda req: None,    # secrets without a recipe: return a value, or None to skip
-)
-print(result.data["written"], result.data["pending"], result.error)
+secrets = SecretsClient(team="acme.dev.ops")
+
+print(secrets.list_keys(type="age").data)
+secrets.rotate_add(type="age", keys=["age1..."], update_confirmed=True)
+secrets.rotate_remove(type="age", keys=["age1old..."], update_confirmed=True)
+secrets.set_shamir(index=0, share=2, confirmed=True)
+secrets.reencrypt()
 ```
 
-`chaos.lib.secret_backends.sync.sync_secrets` is the underlying function, used by `apply` and `provision` right after decrypting: pass it the context, the declarations, the decrypted secrets dict (updated in place) and, to avoid fetching keys twice, the session returned by `decrypt_for_sync`.
+- `rotate_add` / `rotate_remove` add or remove recipients of a creation rule (`index`), or of a key group (`group_index`, or a new one with `create=True`). With `update_confirmed=True` the secrets (and rambles) are re-encrypted right away.
+- `set_shamir` sets how many key groups are needed to decrypt (`share=0` removes it).
+- `reencrypt` re-encrypts with whatever keys the sops configuration has now.
+- `encrypt(file=...)` encrypts any file in place with the sops configuration.
+- `export_keys` / `import_keys` move keys to and from a password manager (see `SecretsExportPayload` and `SecretsImportPayload`).
 
----
-
-## Secret Generators
-
-`generate` specs are resolved by `chaos.lib.secret_backends.generators.factory`:
-
-```python
-from chaos.lib.secret_backends.generators.factory import generate_value
-
-generate_value("hex:32")                                              # like `openssl rand -hex 32`
-generate_value("password:24")
-generate_value({"type": "password", "length": 24, "charset": "ascii"})
-generate_value("ssh_private_key")                                     # {"private": ..., "public": ...}
-```
-
-Built-in types: `password` (`length`, `charset`: `alphanumeric`/`safe`/`ascii`), `hex` (`bytes`), `base64` (`bytes`), `uuid` and `ssh_private_key` (`algorithm`: `ed25519`/`rsa`, `bits`).
-
-To add a type, create `chaos/lib/secret_backends/generators/<type>.py` with a `<Type>Generator` class (e.g. `wireguard_private_key.py` → `WireguardPrivateKeyGenerator`). It is picked up by name, with no registration, and shows up in `chaos secrets set --generate <tab>`:
-
-```python
-from collections.abc import Mapping
-from typing import Any
-
-from chaos.lib.secret_backends.generators.generator import SecretGenerator, int_range
-
-
-class HexGenerator(SecretGenerator):
-    options = {"bytes": int}   # allowed options and their types
-    shorthand = "bytes"        # what "hex:32" fills
-
-    def _validate(self, options: Mapping[str, Any]) -> list[str]:
-        return int_range(options, "bytes", 1, 4096)
-
-    def generate(self, options: Mapping[str, Any]) -> str:
-        import secrets
-
-        return secrets.token_hex(options.get("bytes", 32))
-```
-
-Values are produced in memory only; `generate` may return a string or a `dict[str, str]` (stored as a mapping).
-
----
-
-## Programmatic Key Rotation & Management
-
-You can automate security workflows—such as adding a developer's public key upon onboarding or updating key groups in CI/CD pipelines—using the SDK handlers:
-
-```python
-from chaos.lib.args.dataclasses import SecretsRotatePayload, SecretsContext
-from chaos.lib.secrets import handleRotateAdd
-
-context = SecretsContext(
-    team="my_company.my_team.backend",
-    i_know_what_im_doing=True
-)
-
-# Define rotation payload for an Age public key
-payload = SecretsRotatePayload(
-    type="age",
-    keys=["age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p"],
-    context=context,
-    update_confirmed=True # Automatically re-encrypt all secret files
-)
-
-result = handleRotateAdd(payload)
-
-if result.success:
-    print("Key added and secrets re-encrypted successfully!")
-    for msg in result.message:
-        print(f"[INFO] {msg}")
-else:
-    print(f"Key rotation failed:")
-    for err in result.error:
-        print(f"[ERROR] {err}")
-```
-
----
-
-## Shamir's Secret Sharing Configuration
-
-To configure Shamir $M$-of-$N$ threshold policies programmatically:
-
-```python
-from chaos.lib.args.dataclasses import SecretsSetShamirPayload, SecretsContext
-from chaos.lib.secrets import handleSetShamir
-
-context = SecretsContext(i_know_what_im_doing=True)
-
-# Enforce a 2-of-N threshold on rule index 0
-shamir_payload = SecretsSetShamirPayload(
-    index=0,
-    share=2,
-    context=context,
-    update_confirmed=True
-)
-
-result = handleSetShamir(shamir_payload)
-if result.success:
-    print("Shamir threshold successfully updated across all secrets!")
-else:
-    print(f"Failed to update Shamir threshold:")
-    for err in result.error:
-        print(f"[ERROR] {err}")
-```
-
----
-
-## Ephemeral Memory Guarantees
-
-When using Secret Providers, the SDK wraps operations in ephemeral context managers (POSIX `/dev/shm` or temporary RAM disks on macOS). All credentials and private keys are wiped immediately after the operation concludes:
-
-```python
-from chaos.lib.secret_backends.engines.factory import get_crypto_engine
-from chaos.lib.args.dataclasses import SecretsPrintPayload, SecretsContext
-
-engine = get_crypto_engine()
-payload = SecretsPrintPayload(
-    context=SecretsContext(team="my_company.my_team"),
-    json=True
-)
-
-result = engine.decrypt(payload)
-if result.success:
-    # Decrypted content is available in result.data['dec']
-    print("Decrypted payload loaded into memory.")
-else:
-    print(f"Decryption failed:")
-    for err in result.error:
-        print(f"[ERROR] {err}")
-```
+The ones that change files have questions: check `gather("rotate_add" | "rotate_remove" | "set_shamir" | "import_keys", ...)` first if you want to confirm with a human.

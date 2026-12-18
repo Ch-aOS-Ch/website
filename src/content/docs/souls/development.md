@@ -65,8 +65,8 @@ This class inherits from `chaos.lib.roles.role.Role` and implements the 3-stage 
 
 ```python
 # src/my_chaos_soul/roles.py
-from chaos.lib.roles.role import Role
-from chaos.lib.args.dataclasses import Delta, ResultPayload
+from chaos.sdk.core import Delta, ResultPayload
+from chaos.sdk.souls import Role
 from pyinfra.operations import server
 
 

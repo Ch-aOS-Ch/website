@@ -44,8 +44,8 @@ In your Python package, subclass `Isle` and define your composite infrastructure
 from typing import Any
 import pulumi
 import pulumi_aws as aws
-from chaos.lib.args.dataclasses import SecretRequirement
-from chaos.lib.isles.isle import Isle
+from chaos.sdk.secrets import SecretRequirement
+from chaos.sdk.souls import Isle
 
 
 class AwsEc2Isle(Isle):

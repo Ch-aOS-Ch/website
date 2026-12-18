@@ -111,7 +111,7 @@ class StepPayload(BasePayload):
 
     __slots__ = ("step_name", "timeout_seconds", "context")
 
-    __init__(
+    def __init__(
         self,
         step_name: str,
         timeout_seconds: int,

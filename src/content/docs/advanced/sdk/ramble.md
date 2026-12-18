@@ -1,106 +1,46 @@
 ---
-title: "Rambling with the SDK"
+title: "Ramble"
 ---
 
-The `ramble` subsystem is essentially an encrypted, CLI-native knowledge base. But because Ch-aOS is an SDK, you can completely automate how you read, create, and parse your team's documentation.
-
-Want to pull your team's incident response playbooks directly into a custom dashboard? Or automatically generate a daily journal entry? The SDK makes it trivial.
-
-## Reading Rambles
-
-To read rambles, you just need a `RambleReadPayload`. The SDK handles the file resolution, path traversal protections, and (if it's encrypted) seamlessly decrypts the content via `sops`.
+`RambleClient` manages rambles: YAML notes grouped in journals (`journal.page`), optionally encrypted with your team's keys.
 
 ```python
-from chaos.lib.args.dataclasses import RambleReadPayload, SecretsContext
-from chaos.lib.ramble import handleReadRamble
-import json
+from chaos.sdk.ramble import RambleClient
 
-# Setup context (points to a specific team's ramble directory)
-context = SecretsContext(team="my_company.my_team.ops")
+ramble = RambleClient(team="acme.dev.ops")
 
-# We want to read the 'incident_response' page inside the 'playbooks' journal
-payload = RambleReadPayload(
-    targets=["playbooks.incident_response"],
-    context=context,
-    yaml=True # We want raw data, not rich CLI formatting (not needed, only useful if you use this in your own CLI)
-)
+ramble.create(target="runbooks.db-restore", content="concept: Restoring the DB\nwhat: ...\n")
+ramble.encrypt(target="runbooks.db-restore", keys=["password"])
 
-result = handleReadRamble(payload)
-
-if result.success:
-    # result.data is a dictionary where the keys are the targets requested
-    # and the values are the parsed YAML content of the ramble.
-    data = result.data.get("playbooks.incident_response", {})
-
-    print(f"Title: {data.get('title')}")
-    print(f"What to do: {data.get('what')}")
-else:
-    print(f"Failed to read ramble: {result.error}")
+page = ramble.read(targets=["runbooks.db-restore"]).data
+found = ramble.find(tag="database").data
+ramble.move(old="runbooks.db-restore", new="runbooks.postgres-restore")
 ```
 
-## Creating Rambles Programmatically
+- `create(target, content=...)`: creates a journal, or a page inside one. Without `content` you get an empty page to fill (the CLI opens your editor on it).
+- `read(targets=[...])`: `data` is `{target: content}`, decrypted when needed. `values=[...]` picks only some keys.
+- `edit(target)`: returns the file to open (and whether it is encrypted); the editing itself is up to you.
+- `find(find_term=..., tag=...)`: page names matching a term or a tag.
+- `encrypt(target, keys=[...])`: encrypts the given keys of a page.
+- `move(old, new)`, `delete(ramble)`: rename or remove pages and journals.
+- `update_keys()`: re-encrypts every rambling with the current keys, after a rotation.
 
-You can dynamically generate new entries. Note that by default, creating a ramble via the CLI opens an editor. When using the SDK, you might want to create the file and then write to it programmatically instead of waiting for a user's text editor.
+## Questions
 
-```python
-from chaos.lib.args.dataclasses import RambleCreatePayload, SecretsContext
-from chaos.lib.ramble import handleCreateRamble
-import yaml
+`gather("create" | "edit" | "read" | "delete", **params)`:
 
-context = SecretsContext(team="my_company.my_team.ops", i_know_what_im_doing=True)
-
-# Create a new page called '2026-03-19' inside the 'dailies' journal
-payload = RambleCreatePayload(
-    target="dailies.2026-03-19",
-    context=context,
-    encrypt=False, # Set to True to encrypt it after creation
-    confirmed=True # Skip "file already exists" prompts (overrites without asking)
-)
-
-result = handleCreateRamble(payload)
-
-if result.success:
-    # The SDK returns the path to the newly created file
-    file_path = result.data.get("file_to_edit")
-
-    # Now you can programmatically append your automated data
-    automated_data = {
-        "title": "Daily automated check",
-        "concept": "System status",
-        "what": "All systems operational.",
-        "tags": ["daily", "automated"]
-    }
-
-    with open(file_path, "w") as f:
-        yaml.dump(automated_data, f)
-
-    print(f"Successfully created and populated {file_path}")
-else:
-    print(f"Creation failed: {result.error}")
-```
-
-## Searching your Knowledge Base
-
-You can also leverage the SDK to search through all encrypted and unencrypted notes. This is great for building custom search integrations (e.g., a Slack command that queries your encrypted team notes).
+- `delete` and `create` (over an existing page) ask for `confirmed`.
+- `edit` and `read` ask which page you meant when you pass just a journal: the choices are full `journal.page` names. In `read`, each answer replaces one item of `targets` (`field.metadata["index"]`).
 
 ```python
-from chaos.lib.args.dataclasses import RambleFindPayload, SecretsContext
-from chaos.lib.ramble import handleFindRamble
+from chaos.sdk.ramble import RambleClient
 
-context = SecretsContext(team="my_company.my_team.ops")
+ramble = RambleClient()
+params = {"targets": ["runbooks"]}
 
-payload = RambleFindPayload(
-    context=context,
-    find_term="database outage",
-    tag="critical" # Optional: only search rambles with this tag
-)
+request = ramble.gather("read", **params)
+for field in request.fields if request else []:
+    params["targets"][field.metadata["index"]] = field.choices[0]
 
-result = handleFindRamble(payload)
-
-if result.success:
-    print("Found relevant rambles:")
-    for match in result.data:
-        print(f"- {match}") # e.g., 'playbooks.incident_response'
-else:
-    print("No matches found or an error occurred.")
+pages = ramble.read(**params).data
 ```

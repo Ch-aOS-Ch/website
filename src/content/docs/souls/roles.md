@@ -43,8 +43,8 @@ from pyinfra.api.operation import add_op
 from pyinfra.operations import server, files
 from pyinfra.facts.files import Directory, File
 
-from chaos.lib.roles.role import Role
-from chaos.lib.args.dataclasses import Delta, ResultPayload
+from chaos.sdk.core import Delta, ResultPayload
+from chaos.sdk.souls import Role
 
 
 class MyAwesomeRole(Role):
@@ -125,8 +125,8 @@ If you are developing a simple utility role and do not require pre-computed diff
 ```python
 from pyinfra.api.operation import add_op
 from pyinfra.operations import server
-from chaos.lib.roles.role import Role
-from chaos.lib.args.dataclasses import ResultPayload
+from chaos.sdk.core import ResultPayload
+from chaos.sdk.souls import Role
 
 
 class MySimpleRole(Role):
@@ -157,7 +157,7 @@ While skipping `get_context` and `delta` is allowed, adhering to the 3-stage lif
 Roles (`necessary_secret_dict_keys`) and Isles (`secrets_needed`) declare the secrets they depend on. Each entry is either a plain key or a `SecretRequirement`:
 
 ```python
-from chaos.lib.args.dataclasses import SecretRequirement
+from chaos.sdk.secrets import SecretRequirement
 
 necessary_secret_dict_keys = [
     "db.password",  # plain key: required, no extra metadata

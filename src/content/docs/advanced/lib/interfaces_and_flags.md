@@ -2,11 +2,11 @@
 title: "Building Interfaces: Flags and Prompts"
 ---
 
-If you've been looking through the SDK's source code, you might have noticed some peculiar patterns. You might be wondering: "Why does `ramble.create` have a `gatherCreateRamble` and a `handleCreateRamble`? And what is up with all these `confirmed` or `i_know_what_im_doing` flags in the payloads?"
+If you've been looking through the Lib's source code, you might have noticed some peculiar patterns. You might be wondering: "Why does `ramble.create` have a `gatherCreateRamble` and a `handleCreateRamble`? And what is up with all these `confirmed` or `i_know_what_im_doing` flags in the payloads?"
 
 Well, Ch-aOS wasn't just built to be a CLI tool. It was built to be a universal engine that can power any type of interface, whether that is a CLI, a graphical application (GUI), a terminal UI (TUI), or even a web dashboard!
 
-To make this possible without tightly coupling the core logic to the terminal, the SDK separates **Data Gathering** from **Execution**, and relies heavily on specific payload flags.
+To make this possible without tightly coupling the core logic to the terminal, the Lib separates **Data Gathering** from **Execution**, and relies heavily on specific payload flags.
 
 ## The `gather_*` Functions and Data Requests
 
@@ -50,8 +50,7 @@ If you set these flags, the `gather_*` functions will simply return `None`, tell
 Note that you must use the gather_* functions to... well, to bypass them! This is mostly useful not for programmatic interfaces, but for UIs, be them GUI, TUI or CLIs. If you are writing a Python script that just wants to do something without user interaction, you can skip the gather_* functions and directly call the handle_* functions with the appropriate flags set in your Payload.
 
 ```python
-from chaos.lib.args.dataclasses import TeamInitPayload
-from chaos.lib.team import gatherInitTeam, handleInitTeam
+from chaos.sdk.team import gatherInitTeam, handleInitTeam, TeamInitPayload
 
 # Automated payload: We explicitly say we know what we are doing!
 payload = TeamInitPayload(
@@ -82,11 +81,11 @@ To accommodate automation and custom UIs, our Payloads often include output modi
 
 - `value` (or `values`): Strips away all keys and metadata, returning *only* the raw value (extremely useful for piping data directly into other shell commands).
 
-If you are building a Web UI on top of the Ch-aOS SDK, you will almost never need to use something like `json=True` or `yaml=True` because the SDK already returns clean, parseable data structures (like dictionaries or lists) from the `handle_*` functions. The `json` flag is mostly useful if you are building a custom UI that still wants to support machine-readable output.
+If you are building a Web UI on top of the Ch-aOS Lib, you will almost never need to use something like `json=True` or `yaml=True` because the Lib already returns clean, parseable data structures (like dictionaries or lists) from the `handle_*` functions. The `json` flag is mostly useful if you are building a custom UI that still wants to support machine-readable output.
 
 ```python
-from chaos.lib.args.dataclasses import RambleReadPayload, SecretsContext
-from chaos.lib.ramble import handleReadRamble
+from chaos.sdk.core import SecretsContext
+from chaos.sdk.ramble import handleReadRamble, RambleReadPayload
 
 # We want raw JSON data to send to a frontend React app
 payload = RambleReadPayload(
@@ -99,4 +98,4 @@ result = handleReadRamble(payload)
 # result.data will be a clean, parseable dictionary!
 ```
 
-By combining payload DTOs, the `gather_*` interface abstractions, and strict JSON output formatting, the Ch-aOS SDK provides everything you need to build entirely new experiences on top of its core engine.
+By combining payload DTOs, the `gather_*` interface abstractions, and strict JSON output formatting, the Ch-aOS Lib provides everything you need to build entirely new experiences on top of its core engine.

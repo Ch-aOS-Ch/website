@@ -165,7 +165,7 @@ To implement a custom Boat:
    ```python
    # my_boats/custom.py
    from typing import Any
-   from chaos.lib.boats.base import Boat
+   from chaos.sdk.souls import Boat
 
 
    class MyCloudBoat(Boat):

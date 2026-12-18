@@ -1,5 +1,5 @@
 ---
-title: "Orchestrating Infrastructure via SDK"
+title: "Orchestrating Infrastructure via the Lib"
 ---
 
 Applying roles through the CLI is great, but doing it programmatically gives you ultimate control. You can embed Ch-aOS into webhooks, custom API servers, or complex CI/CD pipelines.
@@ -14,7 +14,8 @@ Here is how you can use the `chaos.lib.apply` module to orchestrate changes prog
 Everything starts with the `ApplyPayload`. This object holds your targets, tags (which roles to run), verbosity, and secret contexts.
 
 ```python
-from chaos.lib.args.dataclasses import ApplyPayload, SecretsContext
+from chaos.sdk.core import SecretsContext
+from chaos.sdk.apply import ApplyPayload
 
 secrets_context = SecretsContext(i_know_what_im_doing=True)
 
@@ -43,7 +44,7 @@ payload = ApplyPayload(
 Before running roles, you need to load the global configuration and resolve any role aliases.
 
 ```python
-from chaos.lib.apply import get_configs, resolve_aliases
+from chaos.sdk.apply import get_configs, resolve_aliases
 from omegaconf import OmegaConf
 
 # Load global config
@@ -64,16 +65,16 @@ if alias_result.success and alias_result.data:
 Once the payload is prepped, you load the roles, set up the pyinfra state, and run the `Context -> Delta -> Plan` cycle for each role and host.
 
 ```python
-from chaos.lib.apply import (
+from chaos.sdk.apply import (
+    execute_plans,
     gather_apply,
     gather_fleet,
     resolve_allowlist_blacklist,
-    setup_pyinfra,
     run_context,
     run_delta,
     run_plan,
-    execute_plans,
-    teardown_pyinfra
+    setup_pyinfra,
+    teardown_pyinfra,
 )
 
 # This loads the actual role classes from the Souls

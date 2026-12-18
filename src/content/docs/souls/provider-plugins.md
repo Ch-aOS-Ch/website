@@ -94,14 +94,16 @@ import subprocess
 from dataclasses import dataclass
 from typing import Tuple, cast
 
-from chaos.lib.args.dataclasses import (
+from chaos.sdk.core import ResultPayload
+from chaos.sdk.secrets import SecretsExportPayload
+from chaos.sdk.system import checkDep
+from chaos.sdk.souls import (
+    AuthCheck,
+    KeyFetchCommand,
+    Provider,
     ProviderExportArgs,
     ProviderImportArgs,
-    ResultPayload,
-    SecretsExportPayload,
 )
-from chaos.lib.secret_backends.providers.base import AuthCheck, KeyFetchCommand, Provider
-from chaos.lib.utils import checkDep
 
 
 @dataclass(frozen=True)
