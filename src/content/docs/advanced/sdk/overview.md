@@ -2,7 +2,7 @@
 title: "The Ch-aOS SDK"
 ---
 
-The SDK is the Python face of Ch-aOS: everything the CLI does, as plain method calls that return data instead of printing it. It is not a wrapper around the CLI, it's the other way around: `chaos apply`, `chaos secrets` and friends are built on these same clients, so whatever works in your terminal works the same from your scripts.
+The SDK is the Python face of Ch-aOS: everything the CLI does, as plain method calls that return data instead of printing it. It is not a wrapper around the CLI, actually, quite the opposite, `chaos apply`, `chaos secrets` and friends all use these same clients, so whatever works in your terminal works the same from your scripts.
 
 ## Getting started
 
@@ -27,7 +27,7 @@ if token.success:
 | `chaos.apply` | `ApplyClient` | [Apply Roles to hosts, step by step](./apply.md) |
 | `chaos.provision` | `ProvisionClient` | [Provision infrastructure with Pelago](./provision.md) |
 
-You don't have to go through `Chaos`: each client can be imported and built on its own, from its own module.
+You don't have to go through `Chaos` because each client can be imported and built on its own, from its own module.
 
 ```python
 from chaos.sdk.secrets import SecretsClient
@@ -38,19 +38,29 @@ secrets = SecretsClient(secrets_file="./secrets.yml", sops_file="./.sops.yaml")
 Every client (and `Chaos`) takes the same context arguments:
 
 - `team`: a team (`company.team.person`), whose secrets and sops files are used.
+
 - `secrets_file` / `sops_file`: explicit files, overriding the team and the global config.
+
 - `providers`: secret providers to fetch decryption keys from, like `["bw.age"]` or `["default"]` (resolved from your `secret_providers` config).
+
 - `ephemeral_keys`: key material for this process only, like `{"age": ["AGE-SECRET-KEY-..."]}`.
+
 - `i_know_what_im_doing`: the `-y` of the CLI. It skips confirmations, but it never generates secrets on its own.
+
 - `skip_rambles`: leaves the rambles alone when rotating keys.
+
+If you've read through the lib, you might know what this is, its the `SecretsContext` payload! It gets centralized for reuse on multiple calls, that's why its all here.
 
 ## Results
 
 Every call returns a `ResultPayload`. Expected failures (a missing secret, a wrong key, a host that won't answer) don't raise, they come back in the result:
 
 - `success`: whether it worked.
+
 - `data`: what you asked for.
+
 - `message`: things worth telling the user.
+
 - `error`: what went wrong (or, on success, warnings).
 
 ```python
@@ -64,9 +74,9 @@ if not result.success:
 
 ## Questions: gather, answer, call
 
-Some calls need answers first: confirming a deletion, a sudo password, whether the missing secrets should be generated. Those clients have a `gather` method that returns the questions (a `DataGatherRequest`) or `None` when there is nothing to ask.
+Some calls need answers first, things like confirming a deletion, a sudo password, whether the missing secrets should be generated. Those clients have a `gather` method that returns the questions (a `DataGatherRequest`) or `None` when there is nothing to ask.
 
-The rule is always the same: **each question (`field.name`) is the name of a parameter of the call**. Put the answer in the same params you pass to the call and you're done:
+We use the same rule all the time: **each question (`field.name`) is the name of a parameter of the call**. Put the answer in the same params you pass to the call and you're done:
 
 ```python
 from chaos.sdk import Chaos
@@ -76,8 +86,10 @@ params = {"ramble": "journal.old-page"}
 
 request = chaos.ramble.gather("delete", **params)
 for field in request.fields if request else []:
-    if field.name == "confirmed":
-        params["confirmed"] = True
+    if field.input_type == boolean
+        params[field.name] == True
+    # and so on and so forth, we use this internally
+    # to do prints and questions programatically
 
 result = chaos.ramble.delete(**params)
 ```
@@ -85,6 +97,7 @@ result = chaos.ramble.delete(**params)
 Two kinds of questions answer one item of a parameter instead of the whole parameter, and say so in `field.metadata`:
 
 - `{"index": i}`: the answer replaces item `i` of a list parameter (like `targets` in `ramble.read`).
+
 - `{"key": k}`: the answer is entry `k` of a dict parameter (like `values` in `secrets.sync`).
 
 Each field also carries how to ask it (`input_type`: `boolean`, `choice`, `secret`, `string` or `integer`), the `prompt`, the `choices` and a `default`, so a frontend can ask without knowing the command.

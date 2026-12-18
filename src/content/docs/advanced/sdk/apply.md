@@ -2,7 +2,7 @@
 title: "Apply"
 ---
 
-`ApplyClient` applies Roles to hosts. Unlike the other clients, an apply is not one call: you look at what would change before changing it. So `run` gives you an `ApplyRun`, and you walk it step by step.
+`ApplyClient` applies Roles to hosts. Unlike the other clients, an apply can't be just one call, because you look at what would change before changing it. So `run` gives you an `ApplyRun`, and you walk it step by step.
 
 ```python
 import os
@@ -20,7 +20,7 @@ params = {
 request = client.gather(**params)
 for field in request.fields if request else []:
     if field.name in ("secrets", "fallback_to_local"):
-        params[field.name] = True
+        params[field.name] = True # allow secrets to be used and for the apply to fallback to your machine
 
 with client.run(**params) as run:
     started = run.start()
@@ -41,21 +41,31 @@ with client.run(**params) as run:
 `run` and `gather` take the same params, the fields of `ApplyPayload`. The usual ones:
 
 - `tags`: the Roles (or aliases) to apply.
+
 - `chobolo`: the Ch-obolo file (your default from `set_defaults` otherwise).
+
 - `fleet`: `True` to apply to the Ch-obolo's fleet, or a path to a separate fleet file. Without it, the apply runs on localhost.
+
 - `password` / `sudo_password_file`: the sudo password.
+
 - `secrets`: decrypt and validate the Roles' secrets for this run.
+
 - `generate_missing`: generate the missing secrets that have a generator (and save them).
-- `dry`: compute everything, change nothing.
+
+- `dry`: change nothing, but do run the delta.
+
 - `serial`, `no_wait`, `max_timeout`, `limani`, `logbook`, `export_logs`: the same as the CLI flags.
 
 ## The questions
 
-`gather(**params)` asks, in one go, what the run still needs:
+`gather(**params)` asks what the run still needs:
 
 - `password`: when no sudo password was given.
+
 - `secrets`: when a Role needs secrets and `secrets` is off. It is asked even with `i_know_what_im_doing`: secrets are never turned on for you.
+
 - `generate_missing`: when there are missing secrets that can be generated.
+
 - `fallback_to_local`: when there is no usable fleet, whether to apply to localhost instead (with `i_know_what_im_doing`, it falls back on its own).
 
 A question left unanswered makes `start()` fail with a clear message, before any host is touched.
@@ -63,14 +73,20 @@ A question left unanswered makes `start()` fail with a clear message, before any
 ## The steps
 
 - `start()`: `prepare()` then `connect()`.
+
 - `prepare()`: resolves the configs, the Roles and the target hosts (into `run.payload.target_hosts`), touching no host.
+
 - `connect()`: decrypts and validates the Roles' secrets, then connects to the hosts.
+
 - `delta()`: collects every host's context and computes what each Role would change. The results go to `run.deltas`, a list of `RoleDelta` (`host`, `role`, `role_tag`, `delta`, `has_changes`). A host that fails is reported in `error` and the others go on.
+
 - `plan()`: turns the deltas with changes into operations.
+
 - `execute()`: runs them.
+
 - `close()`: disconnects (and ends the logbook run). The `with` block does it for you, marking the run as a failure if any step failed or raised.
 
-Splitting `start()` into `prepare()` and `connect()` is how you act on the hosts before connecting: the API, for instance, locks the hosts and sets the SSH key in between.
+Splitting `start()` into `prepare()` and `connect()` is how you act on the hosts before connecting, the API, for instance, locks the hosts and sets the SSH key in between.
 
 ## Progress
 

@@ -17,7 +17,11 @@ explained = system.explain(topics=["secrets"], details="basic").data
 ```
 
 - `set_defaults(chobolo_file=..., secrets_file=..., sops_file=...)`: writes the files every command uses when you don't pass one.
+
 - `init(targets=[...])`: generates a Ch-obolo template from the installed Roles and returns it in `data` (the CLI is what writes it to `chobolo_template.yml`, or prints it with `-t`). `init_command="secrets"` is the interactive secrets setup, CLI only.
-- `check(checks=...)`: what is installed: `roles`, `aliases`, `providers`, `boats`, `isles`, `explanations`, `limanis`, `templates`, or the keys of your `secrets` file.
-- `explain(topics=[...])`: the explanations Roles and plugins ship, at a `details` and `complexity` level.
+
+- `check(checks=...)`: what is installed: `roles`, `aliases`, `providers`, `boats`, `isles`, `explanations`, `limanis`, `templates`, or the keys of your `secrets` file, also, check for all `deps`.
+
+- `explain(topics=[...])`: the explanations Roles and plugins ship, at a `details` and `complexity` level (details is a filter that will run only on the CLI).
+
 - `styx(styx_commands="list" | "invoke" | "destroy", entries=[...])`: lists, installs or removes plugins from the Styx registry.
