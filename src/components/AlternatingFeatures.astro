@@ -58,8 +58,8 @@ wireguard:
       {
         label: "roles/systemd_units.py",
         lang: "python",
-        code: `from chaos.lib.roles.role import Role
-from chaos.lib.args.dataclasses import Delta, ResultPayload
+        code: `from chaos.sdk.souls import Role
+from chaos.sdk.core import Delta, ResultPayload
 from pyinfra.api.operation import add_op
 from pyinfra.operations import systemd
 from pyinfra.facts.systemd import SystemdEnabled
@@ -208,7 +208,7 @@ pelago:
         label: "boats/provider.py",
         lang: "python",
         code: `from typing import Any
-from chaos.lib.boats.base import Boat
+from chaos.sdk.souls import Boat
 
 class MyCloudBoat(Boat):
     """Dynamic boat registered under [project.entry-points.'chaos.boats']"""
@@ -297,31 +297,35 @@ styx:
     id: "python-sdk",
     category: "Python SDK & Payloads",
     title: "Programmatic automation and decoupling via typed Payloads.",
-    description: "Ch-aOS was engineered from the ground up as a Python SDK. The chaos.lib package cleanly separates interactive data gathering (gather_*) from business execution (handle_*). All handle_* functions are 100% headless by design, allowing automation scripts and CI/CD pipelines to instantiate typed Payloads and execute orchestration directly.",
+    description: "Ch-aOS was engineered from the ground up as a Python SDK. The chaos.sdk package gives you one client per domain around a shared context, cleanly separating interactive questions (gather) from headless execution. Automation scripts and CI/CD pipelines use the exact same clients and ResultPayload contracts as the CLI.",
     link: `${base}/advanced/sdk/overview/`,
     linkText: "Python SDK Documentation",
     tabs: [
       {
         label: "automation_pipeline.py",
         lang: "python",
-        code: `from chaos.lib.args.dataclasses import ApplyPayload
-from chaos.lib.apply import handleApply
+        code: `import os
+from chaos.sdk import Chaos
 
-# Direct instantiation of typed execution payload
-payload = ApplyPayload(
-    target="fleet.production",
-    roles=["system_packages", "docker"],
-    dry_run=False,
-    parallelism=8
-)
+chaos = Chaos(team="acme.dev.ops", i_know_what_im_doing=True)
 
-# Direct headless execution of the Ch-aOS engine via Python SDK
-result = handleApply(payload)
+# Headless execution via the same SDK clients that power the CLI
+with chaos.apply.run(
+    tags=["system_packages", "docker"],
+    chobolo="ch-obolos/prod.yml",
+    fleet=True,
+    secrets=True,
+    password=os.environ["SUDO_PASSWORD"],
+) as run:
+    started = run.start()
+    if not started.success:
+        raise SystemExit("\\n".join(started.error))
 
-if result.success:
-    print(f"Execution succeeded: {result.message}")
-else:
-    print(f"Execution failed: {result.error}")`
+    run.delta()
+    if run.has_changes:
+        run.plan()
+        result = run.execute()
+        print("Applied:" if result.success else f"Failed: {result.error}")`
       }
     ]
   }
@@ -441,7 +445,7 @@ else:
                   </div>
                 </div>
 
-                <div class="tab-panel p-3 sm:p-6 font-mono text-xs sm:text-sm md:text-[15px] leading-relaxed overflow-x-auto overflow-y-auto min-h-[280px] max-h-[420px] sm:h-[420px] overscroll-y-contain text-[#E8F0EC] [data-theme=light]:text-[#14241E]">
+                <div class="tab-panel p-3 sm:p-6 font-mono text-xs sm:text-sm md:text-[15px] leading-relaxed overflow-x-auto overflow-y-auto min-h-[280px] max-h-[420px] sm:h-[420px] text-[#E8F0EC] [data-theme=light]:text-[#14241E]">
                   {feat.tabs.map((tab, tIdx) => (
                     <div 
                       id={`tab-${feat.id}-${tIdx}`} 

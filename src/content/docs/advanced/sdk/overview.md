@@ -49,7 +49,7 @@ Every client (and `Chaos`) takes the same context arguments:
 
 - `skip_rambles`: leaves the rambles alone when rotating keys.
 
-If you've read through the lib, you might know what this is, its the `SecretsContext` payload! It gets centralized for reuse on multiple calls, that's why its all here.
+If you've read through the lib, you might know what this is, it's the `SecretsContext` payload! It gets centralized for reuse on multiple calls, that's why it's all here.
 
 ## Results
 
@@ -86,10 +86,10 @@ params = {"ramble": "journal.old-page"}
 
 request = chaos.ramble.gather("delete", **params)
 for field in request.fields if request else []:
-    if field.input_type == boolean
-        params[field.name] == True
+    if field.input_type == "boolean":
+        params[field.name] = True
     # and so on and so forth, we use this internally
-    # to do prints and questions programatically
+    # to do prints and questions programmatically
 
 result = chaos.ramble.delete(**params)
 ```
@@ -101,6 +101,10 @@ Two kinds of questions answer one item of a parameter instead of the whole param
 - `{"key": k}`: the answer is entry `k` of a dict parameter (like `values` in `secrets.sync`).
 
 Each field also carries how to ask it (`input_type`: `boolean`, `choice`, `secret`, `string` or `integer`), the `prompt`, the `choices` and a `default`, so a frontend can ask without knowing the command.
+
+## Writing plugins (Souls)
+
+If you are authoring plugins rather than driving Ch-aOS from scripts, `chaos.sdk.souls` re-exports all base classes and contracts (`Role`, `Isle`, `Boat`, `Limani`, `Provider`, `KeyBackend`, `Engine`, `SecretGenerator`). See the [Souls documentation](../../souls/development.md) for how to build and register them.
 
 ## Going deeper
 

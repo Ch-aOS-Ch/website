@@ -359,25 +359,30 @@ if proc.returncode != 0:
       codeFilename: "pipeline.py",
       codeLang: "python",
       code: `# pipeline.py (Native Ch-aOS SDK Execution)
-from chaos.sdk.apply import ApplyPayload, execute_plans, setup_pyinfra
-from chaos.sdk.core import SecretsContext
+import os
+from chaos.sdk import Chaos
 
-payload = ApplyPayload(
+chaos = Chaos(team="backend", i_know_what_im_doing=True)
+
+# 1. Step-by-step in-memory orchestration with guaranteed teardown
+with chaos.apply.run(
     tags=["web_server"],
     chobolo="ch-obolos/prod.yml",
-    i_know_what_im_doing=True, # Bypasses interactive prompts
-    secrets_context=SecretsContext(team="backend")
-)
+    fleet=True,
+    secrets=True,
+    password=os.environ["SUDO_PASSWORD"],
+) as run:
+    run.start()
+    run.delta()
+    if run.has_changes:
+        run.plan()
+        result = run.execute()
 
-# 1. Setup Pyinfra in memory & execute 3-stage plan
-setup_pyinfra(payload)
-result = execute_plans(payload)
-
-# 2. Strict ResultPayload[T] contract: success, message, data, error
-if not result.success:
-    print(f"Orchestration errors: {result.error}")
-else:
-    print(f"Applied successfully: {result.message}")`,
+        # 2. Strict ResultPayload[T] contract: success, message, data, error
+        if not result.success:
+            print(f"Orchestration errors: {result.error}")
+        else:
+            print(f"Applied successfully: {result.message}")`,
       declFilename: "ch-obolos/prod.yml",
       declLang: "yaml",
       declCode: `# ch-obolos/prod.yml (Consumed directly by the SDK)

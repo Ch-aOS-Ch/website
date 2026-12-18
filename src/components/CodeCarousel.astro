@@ -53,8 +53,8 @@ users:
     groups: ["wheel", "docker"]`;
 
 const roleCode = ` # Logic in Python
-from chaos.lib.roles.role import Role
-from chaos.lib.args.dataclasses import Delta, ResultPayload
+from chaos.sdk.souls import Role
+from chaos.sdk.core import Delta, ResultPayload
 from pyinfra.operations import server
 
 class SystemPackagesRole(Role):
