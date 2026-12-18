@@ -340,7 +340,7 @@ with chaos.apply.run(
         Made to tame the chaos of modern infrastructure.
       </h2>
       <p class="features-header-subtitle text-sm sm:text-base text-[#C1C9D6] leading-relaxed max-w-2xl">
-        From declarative and local system management to multi-cloud provisioning, SOPS RAM-disk secrets, and agentless fleet configuration.
+        Start on a single machine and scale to SSH fleets, cloud provisioning, RAM-only SOPS secrets, and Python CI/CD automation without switching tools.
       </p>
     </div>
 
@@ -358,17 +358,17 @@ with chaos.apply.run(
             <p class="feature-desc text-sm sm:text-base text-[#C1C9D6] leading-relaxed mb-5 sm:mb-6">
               {feat.id === 'chobolos-roles' && (
                 <span>
-                  <GlossaryTerm termKey="ch-aos" display="Ch-aOS" /> decouples system state declarations from execution logic. The <GlossaryTerm termKey="ch-obolo" /> declares the desired end state of systems and fleets in clean YAML, while <GlossaryTerm termKey="roles" /> are Python classes that implement the idempotent operations via Pyinfra.
+                  <GlossaryTerm termKey="ch-aos" display="Ch-aOS" /> decouples system state declarations from execution logic. The <GlossaryTerm termKey="ch-obolo" /> (declarative YAML state) defines what your machine or fleet should look like, while <GlossaryTerm termKey="roles" /> are typed Python classes that implement idempotent operations via Pyinfra.
                 </span>
               )}
               {feat.id === 'pelago-iac' && (
                 <span>
-                  <GlossaryTerm termKey="pelago" /> (Ch-aOS Archipelago) unifies cloud infrastructure provisioning via Pulumi Automation API and automatic configuration management. It supports 4 declaration methods: Python classes, pure YAML, and inline or external HCL.
+                  <GlossaryTerm termKey="pelago" /> (Ch-aOS Archipelago) unifies cloud and bare-metal provisioning via the Pulumi Automation API with automatic configuration management. Declare resources using reusable Python blueprints (Isles), native Pulumi YAML, Terraform modules, or inline HCL.
                 </span>
               )}
               {feat.id === 'fleet-boats' && (
                 <span>
-                  Orchestrate entire <GlossaryTerm termKey="fleet" /> over parallel SSH with fine-grained restrictions (<GlossaryTerm termKey="black_tags" />). For auto-scaling clusters and cloud VMs, implement <GlossaryTerm termKey="boats" /> classes to dynamically query external cloud APIs and merge discovered hosts into the active fleet.
+                  Orchestrate entire <GlossaryTerm termKey="fleet" /> over parallel SSH with fine-grained tag restrictions (<GlossaryTerm termKey="black_tags" />). For auto-scaling clusters and cloud VMs, implement <GlossaryTerm termKey="boats" /> (dynamic inventory plugins) to query external APIs and merge discovered hosts into the active fleet.
                 </span>
               )}
               {feat.id === 'sops-secrets' && (
@@ -378,7 +378,7 @@ with chaos.apply.run(
               )}
               {feat.id === 'styx-registry' && (
                 <span>
-                  <GlossaryTerm termKey="styx" /> is the official community <GlossaryTerm termKey="soul" display="Soul registry" /> for Ch-aOS. Discover available Souls (chaos styx list), install verified packages (chaos styx invoke), and remove plugins. Manifests are declared in a public Git repository with strict SHA256 checksum enforcement.
+                  <GlossaryTerm termKey="styx" /> is the decentralized Git-backed <GlossaryTerm termKey="soul" display="Soul (plugin) registry" /> for Ch-aOS. Discover available Souls (chaos styx list), install verified packages (chaos styx invoke), and remove plugins. Manifests live in a standard Git repository with strict SHA256 checksum enforcement.
                 </span>
               )}
               {feat.id === 'python-sdk' && (

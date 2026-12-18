@@ -288,7 +288,7 @@ users:
         <div class="lg:col-span-5 w-full h-auto lg:h-[540px] lg:max-h-[540px]">
           
           <!-- Card 1: Proxmox & RKE2 -->
-          <div id="card-proof-k8s" class="proof-card showcase-narrative-card backdrop-blur-md rounded-none p-5 sm:p-7 h-auto lg:h-[540px] lg:max-h-[540px] flex flex-col justify-between overflow-y-auto block">
+          <div id="card-proof-k8s" class="proof-card showcase-narrative-card backdrop-blur-md rounded-none p-5 sm:p-7 h-auto lg:h-[540px] lg:max-h-[540px] flex flex-col justify-between overflow-y-auto hidden">
             <div>
               <div class="proof-badge-mint inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-mono text-[#38D9A9] bg-[#38D9A9]/10 border border-[#38D9A9]/40 mb-3.5 shadow-sm">
                 <span>Bare-Metal Hypervisor & Kubernetes</span>
@@ -368,7 +368,7 @@ users:
           </div>
 
           <!-- Card 3: Arch & Dotfiles -->
-          <div id="card-proof-workstation" class="proof-card showcase-narrative-card backdrop-blur-md rounded-none p-5 sm:p-7 h-auto lg:h-[540px] lg:max-h-[540px] flex flex-col justify-between overflow-y-auto hidden">
+          <div id="card-proof-workstation" class="proof-card showcase-narrative-card backdrop-blur-md rounded-none p-5 sm:p-7 h-auto lg:h-[540px] lg:max-h-[540px] flex flex-col justify-between overflow-y-auto block">
             <div>
               <div class="proof-badge-mint inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-mono text-[#38D9A9] bg-[#38D9A9]/10 border border-[#38D9A9]/40 mb-3.5 shadow-sm">
                 <span>Complete Operating System Lifecycle</span>
@@ -459,14 +459,14 @@ users:
                   <button 
                     type="button" 
                     role="tab"
-                    id="tab-btn-k8s"
+                    id="tab-btn-workstation"
                     aria-selected="true"
-                    aria-controls="code-pane-k8s"
+                    aria-controls="code-pane-workstation"
                     tabindex="0"
-                    data-target="k8s" 
+                    data-target="workstation" 
                     class="tab-btn px-2.5 sm:px-3 py-1.5 min-h-[44px] sm:min-h-0 flex items-center justify-center rounded-none font-medium transition-colors cursor-pointer text-[11px] sm:text-[13px] shrink-0 whitespace-nowrap snap-center"
                   >
-                    Proxmox & RKE2
+                    Arch & Dotfiles
                   </button>
                   <button 
                     type="button" 
@@ -483,14 +483,14 @@ users:
                   <button 
                     type="button" 
                     role="tab"
-                    id="tab-btn-workstation"
+                    id="tab-btn-k8s"
                     aria-selected="false"
-                    aria-controls="code-pane-workstation"
+                    aria-controls="code-pane-k8s"
                     tabindex="-1"
-                    data-target="workstation" 
+                    data-target="k8s" 
                     class="tab-btn px-2.5 sm:px-3 py-1.5 min-h-[44px] sm:min-h-0 flex items-center justify-center rounded-none font-medium transition-colors cursor-pointer text-[11px] sm:text-[13px] shrink-0 whitespace-nowrap snap-center"
                   >
-                    Arch & Dotfiles
+                    Proxmox & RKE2
                   </button>
                   <button 
                     type="button" 
@@ -526,16 +526,16 @@ users:
 
             <!-- Code Pane with scroll strictly filling the card -->
             <div class="p-3 sm:p-6 font-mono text-xs sm:text-sm md:text-base leading-relaxed overflow-x-auto overflow-y-auto flex-1 min-h-0 text-[#E8F0EC]">
-              <div id="code-pane-k8s" role="tabpanel" aria-labelledby="tab-btn-k8s" tabindex="0" class="proof-code-pane block focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#38D9A9]">
-                <Code code={k8sSnippet} lang="yaml" themes={chaosThemes} class="bg-transparent! m-0! p-0!" />
+              <div id="code-pane-workstation" role="tabpanel" aria-labelledby="tab-btn-workstation" tabindex="0" class="proof-code-pane block focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#38D9A9]">
+                <Code code={workstationSnippet} lang="yaml" themes={chaosThemes} class="bg-transparent! m-0! p-0!" />
               </div>
 
               <div id="code-pane-secrets" role="tabpanel" aria-labelledby="tab-btn-secrets" tabindex="0" class="proof-code-pane hidden focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#38D9A9]">
                 <Code code={secretsSnippet} lang="yaml" themes={chaosThemes} class="bg-transparent! m-0! p-0!" />
               </div>
 
-              <div id="code-pane-workstation" role="tabpanel" aria-labelledby="tab-btn-workstation" tabindex="0" class="proof-code-pane hidden focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#38D9A9]">
-                <Code code={workstationSnippet} lang="yaml" themes={chaosThemes} class="bg-transparent! m-0! p-0!" />
+              <div id="code-pane-k8s" role="tabpanel" aria-labelledby="tab-btn-k8s" tabindex="0" class="proof-code-pane hidden focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#38D9A9]">
+                <Code code={k8sSnippet} lang="yaml" themes={chaosThemes} class="bg-transparent! m-0! p-0!" />
               </div>
 
               <div id="code-pane-full" role="tabpanel" aria-labelledby="tab-btn-full" tabindex="0" class="proof-code-pane hidden focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#38D9A9]">

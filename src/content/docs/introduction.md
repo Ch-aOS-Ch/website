@@ -2,7 +2,7 @@
 title: "Welcome to the Ch-aOS Project Suite"
 ---
 
-**Ch-aOS** is a powerful Python SDK and CLI suite designed to declaratively manage your Unix system, from initial installation to post-install configuration. It provides a modular, safe, and didactic way to handle your entire infrastructure.
+**Ch-aOS** is an open-source Python SDK and CLI suite that unifies **Pyinfra**, **Pulumi/Terraform**, and **RAM-only SOPS** into a single declarative YAML + Python workflow. Start by configuring your own local machine, then scale smoothly to SSH fleets and provisioned cloud or bare-metal clusters without glue scripts.
 
 ## Core Principles
 
@@ -16,7 +16,7 @@ title: "Welcome to the Ch-aOS Project Suite"
 
 ## How It Works
 
-At its heart, **Ch-aOS is a Software Development Kit (SDK)** powered by Python, Pyinfra, and OmegaConf. While it ships with a powerful CLI, the true magic lies in its API. It uses "Ch-obolos" (YAML files) to read data and executes "Roles" (Python classes inheriting from our base SDK) to apply the desired state to your system. This strict separation of data from logic makes your configurations readable, reusable, and version-controllable.
+At its heart, **Ch-aOS is an API-first Python Software Development Kit (SDK)** built on proven engines: **Pyinfra** for agentless local and SSH configuration, **Pulumi Automation API** (and Terraform/HCL) for cloud and bare-metal provisioning via Pelago, **SOPS** for in-memory secret management, and **OmegaConf** for configuration loading. While it ships with a composable CLI, the true power lies in its SDK: it uses "Ch-obolos" (pure YAML files) for desired state and executes "Roles" (typed Python classes) to apply changes idempotently. This strict separation of data from logic keeps your infrastructure readable, testable, reusable, and version-controllable.
 
 ## Little example:
 

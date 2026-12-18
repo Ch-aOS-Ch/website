@@ -433,28 +433,28 @@ roles:
     },
     chaos: {
       feature: "Styx: Zero-Infra Git Self-Hosting & SHA-256",
-      description: "Styx turns any standard Git repository (GitHub, GitLab, or on-prem Gitea) into a full-featured Soul registry with a single registry.yaml. Zero servers, zero databases, and zero ch-obolo needed: invoke and install standalone Souls straight from the CLI with cryptographic SHA-256 verification.",
+      description: "Styx turns any standard Git repository (GitHub or GitLab) into a full-featured Soul registry with a single registry.yaml. Zero servers, zero databases, and zero ch-obolo needed: invoke and install standalone Souls straight from the CLI with cryptographic SHA-256 verification.",
       declFilename: "registry.yaml",
       declLang: "yaml",
       declCode: `# Styx Decentralized Registry (registry.yaml)
-# Self-host anywhere: private GitHub, GitLab, or on-prem Gitea repo!
+# Self-host anywhere: private GitHub or GitLab!
 # Zero dedicated servers or databases to maintain.
 styx:
   internal-auth:
     name: internal_auth
     repo: https://gitlab.internal.corp/infra/chaos-auth
-    about: "Enterprise SSO and PAM integration Soul"
+    about: "Internal SSH and PAM configuration Soul"
     version: "v1.2.0"
     # Cryptographic SHA-256 hash verified on every download:
     hash: "a591a6d40bf420404a011733cfb7b190d62c65bf0bcda32b57b277d9ad9f146e"`,
       hasToggle: false,
       advantages: [
-        "Host private registries in any Github or Gitlab repo without managing servers",
-        "Every Soul is hash-verified before local installation, preventing supply chain attacks",
+        "Host private registries in any GitHub or GitLab repo with zero servers",
+        "Every Soul is SHA-256 verified before local installation, preventing supply chain tampering",
         "Audit changes via signed Git commits and standard Pull Request reviews"
       ]
     },
-    summary: "Self-host an enterprise Soul registry in any Git repository with zero dedicated servers, and install cryptographically verified extensions without needing a ch-obolo."
+    summary: "Self-host a private Soul registry in any Git repository with zero dedicated servers, and install SHA-256 verified extensions straight from the CLI."
   },
   {
     id: "execution-observability",
@@ -464,7 +464,7 @@ styx:
     shortLabel: "Observability",
     traditional: {
       tool: "Terminal Logs & Ad-Hoc Callback Plugins",
-      description: "Conventional tools dump execution progress as console stdout. Persisting structured execution history into internal databases, data warehouses, or observability platforms requires writing custom regex scrapers or complex, unstandardized callback plugins.",
+      description: "Conventional tools dump execution progress as console stdout. Persisting structured execution history into SQLite, PostgreSQL, or ClickHouse requires writing fragile regex scrapers or managing custom, unstandardized callback plugins.",
       filename: "ansible.log",
       codeLang: "text",
       code: `# ansible.log (Raw terminal text output)
@@ -473,27 +473,27 @@ changed: [web-01] => {"changed": true, "msg": "All packages installed"}
 <10.0.1.10> ESTABLISH SSH CONNECTION FOR USER: ubuntu
 <10.0.1.10> SSH: EXEC ssh -o ControlMaster=auto -o ...
 
-# Saving this into PostgreSQL, ClickHouse, or a data lake
+# Saving this into SQLite, PostgreSQL, or ClickHouse
 # requires writing fragile regex scrapers or managing
 # custom, heavy Python callback plugins.`
     },
     chaos: {
       feature: "Logbook + Limani Souls (Pluggable Data Sink)",
-      description: "The Logbook is an endpoint-agnostic execution sink. It captures exact commands, pre/post health checks, timings, and fact diffs with zero compromises, allowing you to route and store structured telemetry into any database or format via Limani Souls.",
+      description: "The Logbook is an endpoint-agnostic execution sink. It captures exact commands, pre/post health checks, timings, and fact diffs with zero compromises, letting you store structured telemetry in local SQLite or stream it to PostgreSQL, ClickHouse, or S3 via Limani Souls.",
       codeFilename: "custom_limani.py",
       codeLang: "python",
       code: `# Pluggable data destination via the Limani Soul interface
 from chaos.souls.limani import Limani
 
-class EnterpriseDataLakeLimani(Limani):
-    """Store execution data in whatever format or database you want"""
+class TelemetrySinkLimani(Limani):
+    """Store execution data in SQLite, PostgreSQL, ClickHouse, or S3"""
     def end_run_update(self, run_id: str, end_time: float, status: str, summary: dict):
-        # Ship structured run data to PostgreSQL, ClickHouse, or S3
-        self.warehouse.save_run(run_id=run_id, status=status, summary=summary)
+        # Ship structured run data to your database or object store
+        self.db.save_run(run_id=run_id, status=status, summary=summary)
 
     def insert_fact_log(self, run_id: str, timestamp: float, log_level: str, context: str, command: str):
         # Store exact commands, fact transitions, and execution order
-        self.warehouse.save_command(run_id=run_id, cmd=command, ctx=context)`,
+        self.db.save_command(run_id=run_id, cmd=command, ctx=context)`,
       declFilename: "chaos apply --logbook",
       declLang: "bash",
       declCode: `# Stream structured execution data to any database via Limani:
@@ -509,12 +509,12 @@ $ chaos apply --fleet --logbook --limani chrima
       declLabel: "CLI Command",
       codeLabel: "Limani Soul",
       advantages: [
-        "Endpoint-agnostic execution sink: save and stream orchestration data into PostgreSQL, SQLite, or any database",
-        "Zero-compromise telemetry: captures exact commands, fact transitions, and health checks even when no ops run",
-        "Pluggable Limani interface: write simple Souls to dock execution records into your own internal data warehouse"
+        "Endpoint-agnostic execution sink: persist locally in SQLite or stream to PostgreSQL, ClickHouse, or S3",
+        "Zero-compromise telemetry: captures exact commands, fact transitions, and health checks even on no-op runs",
+        "Pluggable Limani interface: write simple Python Souls to route execution records wherever you need them"
       ]
     },
-    summary: "Route high-resolution execution data, fact diffs, and exact commands directly into whatever database or backend you want via pluggable Limani Souls."
+    summary: "Store high-resolution execution data, fact diffs, and exact commands in local SQLite or route them to PostgreSQL, ClickHouse, or S3 via pluggable Limani Souls."
   }
 ];
 
@@ -709,12 +709,12 @@ const totalCount = comparisons.length;
                     )}
                     {item.id === 'supply-chain-security' && (
                       <span>
-                        <GlossaryTerm termKey="styx" /> turns any standard Git repository (GitHub, GitLab, or on-prem Gitea) into a full-featured <GlossaryTerm termKey="soul" display="Soul registry" /> with a single registry.yaml. Zero servers, zero databases, and zero ch-obolo needed: invoke and install standalone Souls straight from the CLI with cryptographic SHA-256 verification.
+                        <GlossaryTerm termKey="styx" /> turns any standard Git repository (GitHub or GitLab) into a full-featured <GlossaryTerm termKey="soul" display="Soul registry" /> with a single registry.yaml. Zero servers, zero databases, and zero ch-obolo needed: invoke and install standalone Souls straight from the CLI with cryptographic SHA-256 verification.
                       </span>
                     )}
                     {item.id === 'execution-observability' && (
                       <span>
-                        The <GlossaryTerm termKey="logbook" /> is an endpoint-agnostic execution sink. It captures exact commands, pre/post health checks, timings, and fact diffs with zero compromises, allowing you to route and store structured telemetry into any database or format via <GlossaryTerm termKey="limani" /> Souls.
+                        The <GlossaryTerm termKey="logbook" /> is an endpoint-agnostic execution sink. It captures exact commands, pre/post health checks, timings, and fact diffs with zero compromises, letting you store structured telemetry in local SQLite or stream it to PostgreSQL, ClickHouse, or S3 via <GlossaryTerm termKey="limani" /> Souls.
                       </span>
                     )}
                   </p>
