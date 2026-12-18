@@ -67,8 +67,8 @@ const comparisons: ComparisonItem[] = [
       codeFilename: "roles/web_server.py",
       codeLang: "python",
       code: `# roles/web_server.py (Typed Idempotent Python Role)
-from chaos.lib.roles.role import Role
-from chaos.lib.args.dataclasses import Delta, ResultPayload
+from chaos.sdk.souls import Role
+from chaos.sdk.core import Delta, ResultPayload
 from pyinfra.operations import server
 
 class WebServerRole(Role):
@@ -158,8 +158,8 @@ packages:
       codeFilename: "roles/workstation.py",
       codeLang: "python",
       code: `# roles/workstation.py (Standard Python on Standard Linux)
-from chaos.lib.roles.role import Role
-from chaos.lib.args.dataclasses import Delta, ResultPayload
+from chaos.sdk.souls import Role
+from chaos.sdk.core import Delta, ResultPayload
 from pyinfra.operations import server, systemd
 
 class WorkstationRole(Role):
@@ -359,8 +359,8 @@ if proc.returncode != 0:
       codeFilename: "pipeline.py",
       codeLang: "python",
       code: `# pipeline.py (Native Ch-aOS SDK Execution)
-from chaos.lib.apply import setup_pyinfra, execute_plans
-from chaos.lib.args.dataclasses import ApplyPayload, SecretsContext
+from chaos.sdk.apply import ApplyPayload, execute_plans, setup_pyinfra
+from chaos.sdk.core import SecretsContext
 
 payload = ApplyPayload(
     tags=["web_server"],

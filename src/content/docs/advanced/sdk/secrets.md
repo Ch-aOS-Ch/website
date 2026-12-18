@@ -48,7 +48,7 @@ Generators, as a short form (`"hex:32"`) or a mapping:
 | `password` | `length` (default 32), `charset` (`alphanumeric`, `safe` or `ascii`) |
 | `hex` | `bytes` (default 32, so 64 characters) |
 | `base64` | `bytes` (default 32, so 44 characters) |
-| `uuid` | none (its just an UUID4) |
+| `uuid` | none (it's just a UUID4) |
 | `ssh_private_key` | `algorithm` (`ed25519` by default (will change to a post-quantum solution once that's available and stable), or `rsa`), `bits` (rsa only). Stores both the private and the public key. |
 
 ## One key lookup for many calls
