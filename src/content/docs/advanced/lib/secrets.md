@@ -176,8 +176,6 @@ generate_value("ssh_private_key")                                     # {"privat
 
 Built-in types: `password` (`length`, `charset`: `alphanumeric`/`safe`/`ascii`), `hex` (`bytes`), `base64` (`bytes`), `uuid` and `ssh_private_key` (`algorithm`: `ed25519`/`rsa`, `bits`).
 
-To add a type, create `chaos/lib/secret_backends/generators/<type>.py` with a `<Type>Generator` class (e.g. `wireguard_private_key.py` → `WireguardPrivateKeyGenerator`). It is picked up by name, with no registration, and shows up in `chaos secrets set --generate <tab>`:
-
 ```python
 from collections.abc import Mapping
 from typing import Any
