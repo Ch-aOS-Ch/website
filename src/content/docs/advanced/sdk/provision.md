@@ -70,26 +70,31 @@ from chaos.sdk.provision import inject_outputs_into_fleet, wait_for_ssh_readines
 
 chaos = Chaos(team="acme.dev.ops")
 
-with chaos.provision.stack(stack_name="dev", chobolo="./chobolo.yml", secrets=True) as stack:
-    stack.start()
-    outputs = stack.up().data or {}
-    chobolo = stack.chobolo_config
+# One key session for both: the decryption keys are fetched once.
+with chaos.secrets.session() as sec:
+    with chaos.provision.stack(
+        stack_name="dev", chobolo="./chobolo.yml", secrets=True, session=sec.key_session
+    ) as stack:
+        stack.start()
+        outputs = stack.up().data or {}
+        chobolo = stack.chobolo_config
 
-inject_outputs_into_fleet(chobolo, outputs)
-ready = wait_for_ssh_readiness(chobolo, 120)
+    inject_outputs_into_fleet(chobolo, outputs)
+    ready = wait_for_ssh_readiness(chobolo, 120)
 
-if ready.success:
-    with chaos.apply.run(
-        chobolo_config=chobolo,
-        tags=["rke2"],
-        fleet=True,
-        secrets=True,
-        password=os.environ["SUDO_PASSWORD"],
-    ) as run:
-        run.start()
-        run.delta()
-        run.plan()
-        run.execute()
+    if ready.success:
+        with chaos.apply.run(
+            chobolo_config=chobolo,
+            tags=["rke2"],
+            fleet=True,
+            secrets=True,
+            password=os.environ["SUDO_PASSWORD"],
+            session=sec.key_session,
+        ) as run:
+            run.start()
+            run.delta()
+            run.plan()
+            run.execute()
 ```
 
 `inject_outputs_into_fleet` understands outputs shaped as a `hosts` (or `fleet.hosts`) mapping or list, per-host outputs (`web_ip`, `db_host`...) and shared credentials (`ssh_key`, `ssh_user`, `ssh_port`...).
