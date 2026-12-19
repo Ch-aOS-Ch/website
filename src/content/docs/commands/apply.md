@@ -53,6 +53,14 @@ chaos apply users system_packages
 chaos apply usr pkgs
 ```
 
+A tag can also be a Python file with the Role class to run, as `path/to/file.py:ClassName`. The role doesn't have to be packaged or installed, which is handy while you write it; the shell completes the path and then the Role classes in the file:
+
+```bash
+chaos apply ./roles/my_role.py:MyRole users
+```
+
+The class is always named after the `:`, even when the file has a single role. Loading the file runs it like any import, so only run files you trust. The API only takes installed role names.
+
 ### Execution Control
 - `-d, --dry`: Dry-run mode. Computes context and renders the `Delta` diff without executing any changes on the host.
 
@@ -60,7 +68,7 @@ chaos apply usr pkgs
 
 - `-N, --no-wait`: Runs operations concurrently across all fleet hosts in parallel.
 
-- `-y, -ikwid, --i-know-what-im-doing`: Bypasses all interactive confirmation prompts, including saving missing secrets that can be generated (see below).
+- `-y, -ikwid, --i-know-what-im-doing`: Bypasses all interactive confirmation prompts, including saving missing secrets that can be generated (see below). It never turns secrets on by itself: when a Role needs secrets and `-s` wasn't passed, you are still asked whether to use them, and with no terminal to ask the run stops before connecting to any host.
 
 ```bash
 # Preview changes safely
@@ -71,14 +79,14 @@ chaos apply database_migration -f --serial
 ```
 
 ### Secrets & Authentication
-- `-s, --secrets`: Signals that executed roles require decrypted secrets. Decrypts credentials into volatile RAM for the duration of the command.
+- `-s, --secrets`: Signals that executed roles require decrypted secrets. Decrypts credentials into volatile RAM for the duration of the command. Forget it and a Role that needs secrets makes `chaos apply` ask whether to use them (even with `-y`); answering no stops the run before any host is touched.
 
   Before connecting to any host, every secret the Roles declare is checked (presence and format). When one is missing:
 
   - **It has a `generate` recipe** (e.g. the RKE2 join token): you are asked, together with the other questions at the start, whether to generate it and save it to the secrets file. With `-y` it is saved without asking; with no terminal to ask (e.g. CI) nothing is saved, the output says it can be generated, and the run stops since the secret is still missing. Once saved, later runs just use it.
   - **It has no recipe**: the run stops and lists it, with its description. Create it with [`chaos secrets set`](./secrets.md#secrets-set) or [`chaos secrets sync`](./secrets.md#secrets-sync).
 
-- `-p, --provider [NAME]`: Use a configured Secret Provider (Bitwarden, Doppler, Infisical, 1Password) for zero-disk key retrieval.
+- `-p, --provider [PROVIDER.KEY_TYPE[:ITEM_ID]]`: Fetch the decryption keys from a Secret Provider (Bitwarden, Doppler, Infisical, 1Password...) for zero-disk key retrieval: `-p bw.age:ITEM_ID` for a given item, `-p bw.age` for the item in your `secret_providers` config, `-p` alone for the default provider(s). Repeatable.
 
 - `-P, --sudo-password-file <PATH>`: Reads the sudo password from a file.
 

@@ -40,7 +40,7 @@ with client.run(**params) as run:
 
 `run` and `gather` take the same params, the fields of `ApplyPayload`. The usual ones:
 
-- `tags`: the Roles (or aliases) to apply.
+- `tags`: the Roles to apply: installed role names (or aliases), role files (`"path/to/file.py:ClassName"`), Role classes or Role instances, mixed as you like. Two entries with the same role name are an error.
 
 - `chobolo`: the Ch-obolo file (your default from `set_defaults` otherwise).
 
@@ -55,6 +55,27 @@ with client.run(**params) as run:
 - `dry`: change nothing, but do run the delta.
 
 - `serial`, `no_wait`, `max_timeout`, `limani`, `logbook`, `export_logs`: the same as the CLI flags.
+
+Roles don't have to be installed plugins:
+
+```python
+from chaos.sdk.apply import ApplyClient
+from chaos.sdk.souls import Role
+
+
+class Motd(Role):
+    name = "motd"
+
+    def __init__(self, text: str):
+        super().__init__()
+        self.text = text
+
+    # get_context / delta / plan as in any Role
+
+
+with ApplyClient().run(tags=["users", "./roles/nginx.py:Nginx", Motd("hello")]) as run:
+    run.start()
+```
 
 ## The questions
 

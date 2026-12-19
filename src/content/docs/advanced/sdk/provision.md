@@ -56,6 +56,8 @@ print(client.outputs(stack_name="dev").data)
 client.cancel(stack_name="dev")
 ```
 
+`client.load_chobolo(**params)` returns the Ch-obolo the provision runs with (resolved from your configs, like `start()` does), without opening the stack: handy for putting the outputs of an existing stack into its fleet, as the next section does after `up()`.
+
 ## Applying Roles to what you provisioned
 
 The CLI's `--apply-roles` is three steps you can do yourself: put the stack's outputs into the fleet, wait for SSH, and apply.

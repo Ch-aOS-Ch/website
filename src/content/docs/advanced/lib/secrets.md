@@ -39,6 +39,8 @@ advanced_context = SecretsContext(
 )
 ```
 
+The same specs can be written as strings, the way the CLI's `-p` takes them: `"dp.age:core-infra/prd/AGE_KEY"` for a given item, `"dp.age"` for the item in your `secret_providers` config, or `"default"`. And `provider` doesn't have to be a name: a `Provider` instance you built yourself is used as is, instead of being loaded by name: `ProviderSpec(provider=MyProvider(...), item_id="...", key_type="age")`.
+
 ---
 
 ## Decrypting Secrets on the Fly
@@ -176,6 +178,8 @@ generate_value("ssh_private_key")                                     # {"privat
 
 Built-in types: `password` (`length`, `charset`: `alphanumeric`/`safe`/`ascii`), `hex` (`bytes`), `base64` (`bytes`), `uuid` and `ssh_private_key` (`algorithm`: `ed25519`/`rsa`, `bits`).
 
+To add a type, create `chaos/lib/secret_backends/generators/<type>.py` with a `<Type>Generator` class (e.g. `wireguard_private_key.py` → `WireguardPrivateKeyGenerator`). It is picked up by name, with no registration, and shows up in `chaos secrets set --generate <tab>`:
+
 ```python
 from collections.abc import Mapping
 from typing import Any
@@ -202,7 +206,7 @@ Values are produced in memory only; `generate` may return a string or a `dict[st
 
 ## Programmatic Key Rotation & Management
 
-You can automate security workflows such as adding a developer's public key upon onboarding or updating key groups in CI/CD pipelines—using the Lib handlers:
+You can automate security workflows—such as adding a developer's public key upon onboarding or updating key groups in CI/CD pipelines—using the Lib handlers:
 
 ```python
 from chaos.sdk.core import SecretsContext
@@ -213,6 +217,7 @@ context = SecretsContext(
     i_know_what_im_doing=True
 )
 
+# Define rotation payload for an Age public key
 payload = SecretsRotatePayload(
     type="age",
     keys=["age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p"],

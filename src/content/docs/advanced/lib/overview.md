@@ -2,17 +2,6 @@
 title: "The Ch-aOS Lib: Beyond the CLI"
 ---
 
-:::note[Lib vs SDK]
-This section documents the **Lib**: the payloads, handlers and phases the SDK
-clients are built from. Reach for it when you need a step the clients don't
-expose, like running the apply phases one by one with your own logic in
-between. For everyday use, start with the [SDK](../sdk/overview.md).
-
-The phases are imported from the same per-domain modules as the clients
-(`from chaos.sdk.apply import run_delta`): that is the stable public path, while
-`chaos.lib` is internal and may move.
-:::
-
 So, the CLI is cool and all. You can apply roles, manage secrets, and write encrypted rambles. But what if you are building an internal platform? What if you want to write a custom Python script that orchestrates your infrastructure, but you still want the power of Ch-aOS's declarative roles, secret providers, and telemetry?
 
 Well, you are in luck! Ch-aOS is built API-first. Everything the CLI does is actually just instantiating Data Transfer Objects (DTOs) called `Payloads` and passing them to our library functions, which then return a standardized `ResultPayload`.

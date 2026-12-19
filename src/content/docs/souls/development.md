@@ -71,8 +71,8 @@ from pyinfra.operations import server
 
 
 class MyRoleClass(Role):
-    def __init__(self):
-        super().__init__(name="my-role", necessary_chobolo_keys=["my_role_dirs"])
+    name = "my-role"
+    necessary_chobolo_keys = ["my_role_dirs"]
 
     def plan(self, state, host, delta: Delta) -> ResultPayload:
         """Ensure directories exist based on delta."""

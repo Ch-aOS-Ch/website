@@ -27,7 +27,7 @@ Checks if the provided aliases are valid.
 
 **Returns:**
 
-- `ResultPayload[dict[str, str]]`: The result payload containing the valid aliases, and any warnings/messages.
+- ResultPayload[dict[str, str]]: The result payload containing the valid aliases, and any warnings/messages.
 
 ---
 
@@ -45,7 +45,17 @@ Checks if the provided boats are valid.
 
 **Returns:**
 
-- `ResultPayload[list[str]]`: The result payload containing a list of valid boats.
+- ResultPayload[list[str]]: The result payload containing a list of valid boats.
+
+---
+
+### `checkDeps()`
+
+```python
+checkDeps() -> 'ResultPayload[dict[str, dict[str, str]]]'
+```
+
+Checks installed versions/availability of core tools, key backends, and provider CLIs.
 
 ---
 
@@ -63,7 +73,7 @@ Checks if the provided explanations are valid.
 
 **Returns:**
 
-- `ResultPayload[list[str]]`: The result payload containing a list of valid explanations.
+- ResultPayload[list[str]]: The result payload containing a list of valid explanations.
 
 ---
 
@@ -81,7 +91,7 @@ Checks if the provided isles are valid.
 
 **Returns:**
 
-- `ResultPayload[list[str]]`: The result payload containing a list of valid isles.
+- ResultPayload[list[str]]: The result payload containing a list of valid isles.
 
 ---
 
@@ -99,25 +109,28 @@ Checks if the provided limanis are valid.
 
 **Returns:**
 
-- `ResultPayload[list[str]]`: The result payload containing a list of valid limanis.
+- ResultPayload[list[str]]: The result payload containing a list of valid limanis.
 
 ---
 
 ### `checkProviders()`
 
 ```python
-checkProviders(providers: 'dict[str, str]') -> 'ResultPayload[list[str]]'
+checkProviders(providers: 'dict[str, Any]', global_config: 'Any' = None) -> 'ResultPayload[dict[str, Any]]'
 ```
 
-Checks if the provided providers are valid.
+Checks the installed providers and describes what each takes on `-p`.
 
 **Parameters:**
 
-- **`providers`** (*`dict`*): A dictionary of providers to check.
+- **`providers`** (*`dict`*): The providers' registration metadata, by plugin name.
+- **`global_config`**: The global config, to tell which key types have an item
+  in `secret_providers` (see `describe_providers`).
 
 **Returns:**
 
-- `ResultPayload[list[str]]`: The result payload containing a list of valid providers.
+- ResultPayload[dict[str, Any]]: Each provider's metadata plus `name`,
+  `description`, `item`, `key_types` and `configured`.
 
 ---
 
@@ -135,7 +148,7 @@ Checks if the provided roles are valid.
 
 **Returns:**
 
-- `ResultPayload[list[str]]`: The result payload containing a list of valid roles.
+- ResultPayload[list[str]]: The result payload containing a list of valid roles.
 
 ---
 
@@ -153,7 +166,7 @@ Checks if the secrets in the specified file are valid.
 
 **Returns:**
 
-- `ResultPayload[list[str]]`: The result payload containing a list of flattened secrets keys if successful.
+- ResultPayload[list[str]]: The result payload containing a list of flattened secrets keys if successful.
 
 ---
 
@@ -171,14 +184,14 @@ Checks if the provided templates are valid.
 
 **Returns:**
 
-- `ResultPayload[list[str]]`: The result payload containing a list of valid templates.
+- ResultPayload[list[str]]: The result payload containing a list of valid templates.
 
 ---
 
 ### `handle_check()`
 
 ```python
-handle_check(payload: 'CheckPayload') -> 'ResultPayload[list[str] | dict[str, str] | None]'
+handle_check(payload: 'CheckPayload') -> 'ResultPayload[Any]'
 ```
 
 Handles various check commands based on the payload.
@@ -189,6 +202,4 @@ Handles various check commands based on the payload.
 
 **Returns:**
 
-- `ResultPayload[list[str] | dict[str, str] | None]`: The result payload of the requested check.
-
----
+- ResultPayload[list[str] | dict[str, str] | None]: The result payload of the requested check.

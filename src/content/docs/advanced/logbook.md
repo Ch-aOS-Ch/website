@@ -88,6 +88,9 @@ Below is an annotated example of a generated Logbook JSON report:
         "boatswain": "192.168.1.10",
         "hostname": "workstation-01"
     },
+    "roles": [
+        {"name": "users", "class": "UsersRole", "module": "chaos_users.role"}
+    ],
     "hosts": {
         "@local": {
             "total_operations": 3,

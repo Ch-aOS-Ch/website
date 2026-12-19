@@ -133,7 +133,7 @@ chaos check explanations
 ```
 
 #### `check providers`
-Lists all active Secret Providers (`bw`, `bws`, `dp`, `in`, `op`).
+Lists the installed secret providers and how to use each one with `-p NAME.KEY_TYPE[:ITEM_ID]`: the name to put before the dot, what the provider is, what its `ITEM_ID` looks like, the key types it takes, and the key types that already have an item in your `secret_providers` config (those work as `-p NAME.KEY_TYPE`, without an item). With `-j`/`-y`, the same data comes as JSON/YAML.
 
 ```bash
 chaos check providers

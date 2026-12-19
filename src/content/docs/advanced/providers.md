@@ -76,6 +76,25 @@ secret_providers:
     gpg_url: "op://DevOps/ClusterGpgKey/notesPlain"
 ```
 
+### Using a provider
+
+Every command that decrypts (`apply`, `provision`, `secrets ...`, `ramble ...`) takes the same `-p`/`--provider` flag, as many times as you need:
+
+```bash
+# A specific item: provider.key_type:item_id (no config needed)
+chaos apply users --secrets -p bw.age:9f1c2d3e-ITEM-ID
+
+# The item set for that key type in your secret_providers config
+chaos apply users --secrets -p bw.age
+
+# Your default provider(s)
+chaos apply users --secrets -p
+```
+
+The shell completes it in steps: `-p b<tab>` gives the providers starting with `b`, the next `<tab>` lists their key types (zsh and fish also show what each provider is and its item format), and the item id after `:` is up to you.
+
+`chaos check providers` lists what is installed: the name to use before the dot, what each provider is, what its `ITEM_ID` looks like, and which key types already have an item in your `secret_providers` config (those work as `-p NAME.KEY_TYPE`, without an item). The same list is at the bottom of the `--help` of every command that takes `-p`.
+
 ---
 
 ## Supported Providers & CLI Flags
@@ -83,7 +102,7 @@ secret_providers:
 Ch-aOS includes built-in first-class integrations for some of the industry's leading secrets managers:
 
 ### 1. Bitwarden (`bw`, `rbw`, `bws`)
-- **CLI Options**: `-b, --from-bw <ITEM_ID> <KEY_TYPE>`
+- **CLI Options**: `-p bw.<KEY_TYPE>:<ITEM_ID>` (`rbw.` and `bws.` for the other two)
 
 - **Export/Import Subcommands**: `chaos secrets export bw`, `chaos secrets import bw`
 
@@ -102,7 +121,7 @@ chaos secrets export bw age --item-name "Production Age Master" --keys ~/.config
 ```
 
 ### 2. Doppler (`dp`)
-- **CLI Options**: `-dp, --from-dp <ITEM_ID> <KEY_TYPE>`
+- **CLI Options**: `-p dp.<KEY_TYPE>:<ITEM_ID>`
 
 - **Export/Import Subcommands**: `chaos secrets export dp`, `chaos secrets import dp`
 
@@ -117,7 +136,7 @@ chaos secrets export dp -p core-infra -c prd -v masked
 ```
 
 ### 3. Infisical (`in`)
-- **CLI Options**: `-I, --from-in <ITEM_ID> <KEY_TYPE>`
+- **CLI Options**: `-p in.<KEY_TYPE>:<ITEM_ID>`
 
 - **Export/Import Subcommands**: `chaos secrets export in`, `chaos secrets import in`
 
@@ -132,7 +151,7 @@ chaos secrets export in -e prod --secret-path /keys
 ```
 
 ### 4. 1Password (`op`)
-- **CLI Options**: `-o, --from-op <ITEM_ID> <KEY_TYPE>`
+- **CLI Options**: `-p op.<KEY_TYPE>:<ITEM_ID>`
 
 - **Export/Import Subcommands**: `chaos secrets export op`, `chaos secrets import op`
 

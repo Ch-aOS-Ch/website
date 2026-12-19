@@ -180,6 +180,8 @@ chaos secrets sync rke2 --stacks prod staging
 chaos secrets sync rke2 -y
 ```
 
+Roles can also be role files (`path/to/file.py:ClassName`), like in `chaos apply`.
+
 **Options:**
 - `roles`: Zero or more Role names (same as `chaos apply`).
 

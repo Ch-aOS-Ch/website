@@ -151,7 +151,7 @@ Gather necessary data for fleet configuration, such as host information and para
 ### `get_configs()`
 
 ```python
-get_configs(payload: 'ApplyPayload | PelagoPayload') -> 'tuple[DictConfig, ResultPayload[GetConfigsResultData | None]]'
+get_configs(payload: 'ApplyPayload | PelagoPayload', *, require_chobolo: 'bool' = True) -> 'tuple[DictConfig, ResultPayload[GetConfigsResultData | None]]'
 ```
 
 Loads global configuration from a chobolo file and validates paths for chobolo,
@@ -168,6 +168,85 @@ Loads global configuration from a chobolo file and validates paths for chobolo,
 - A ResultPayload indicating the success or failure of the configuration loading and validation process, with
   any error messages in the error field, and the relevant configuration data (such as validated paths) in
   the data field if successful.
+
+---
+
+### `is_role_file()`
+
+```python
+is_role_file(entry: 'object') -> 'bool'
+```
+
+Whether a role entry points at a Python file (`path/to/file.py:ClassName`) instead of a plugin name.
+
+Only the path, up to the first `:`, decides: `roles.py:Thing.go` is a Python file
+(with a bad class name), `notes.go:x.py` is not.
+
+---
+
+### `load_configs()`
+
+```python
+load_configs(payload: 'ApplyPayload | PelagoPayload', chobolo_config: 'DictConfig | None' = None, *, require_chobolo: 'bool' = True) -> 'ResultPayload[DictConfig]'
+```
+
+Resolves the global config and the Ch-obolo an apply or provision runs with.
+
+Fills only what the payload leaves empty (Ch-obolo path, secrets and sops
+files), sets `payload.global_config`, and returns the Ch-obolo: the given
+`chobolo_config` when the caller already resolved it (the API reads it from
+`db:`/`s3:`/inline content), or the file at `payload.chobolo`. Without a
+Ch-obolo path, it fails unless `require_chobolo` is False (then it is empty).
+
+---
+
+### `load_roles()`
+
+```python
+load_roles(entries: 'list[Any]') -> 'ResultPayload[dict[str, Role]]'
+```
+
+Loads the Roles of a run, keyed by their name.
+
+Each entry is a plugin role's name, `path/to/file.py:ClassName`, a Role
+subclass (instantiated) or a Role instance (used as is). Plugin roles keep
+the name they were asked by (what fleet restrictions refer to); the others
+go by their `role.name`. Two entries under the same name are an error,
+never silently merged.
+
+---
+
+### `prepare_apply()`
+
+```python
+prepare_apply(payload: 'ApplyPayload', chobolo_config: 'DictConfig | None' = None) -> 'tuple[DataGatherRequest | None, ResultPayload[PrepareApplyData | None]]'
+```
+
+Everything an apply needs before touching a host, and every question it has.
+
+Calling it again after the answers are in the payload asks nothing new for
+the answered fields, so `ApplyRun.start` uses it as its first step.
+
+---
+
+### `prepare_role_secrets()`
+
+```python
+prepare_role_secrets(payload: 'ApplyPayload', roles: 'dict[str, Role]', *, session: 'KeySession | None' = None) -> 'ResultPayload[dict[str, Any]]'
+```
+
+Decrypts the secrets and validates every Role's declared secrets in one pass.
+and the write. On success, `payload.decrypted_secrets` is set.
+
+**Parameters:**
+
+- **`payload`**: The ApplyPayload with the secrets context and file overrides.
+- **`roles`**: The loaded Roles of this run.
+- **`session`**: An open key session to reuse, so the keys are not fetched again.
+
+**Returns:**
+
+- ResultPayload[dict[str, Any]]: The decrypted secrets in `data` on success.
 
 ---
 
@@ -209,7 +288,7 @@ This function resolves all blacklist and allowlist restrictions given for a role
 
 **Returns:**
 
-- `ResultPayload[None] | None`: A ResultPayload indicating the success or failure of the resolution process.
+- ResultPayload[None] | None: A ResultPayload indicating the success or failure of the resolution process.
 
 !!! note
     It should be called before running the get_context for a role on a host.
@@ -293,7 +372,6 @@ Run the delta method for a given role and context, computing the necessary chang
 
 - A ResultPayload indicating the success or failure of the delta computation process, with any error
   messages in the error field.
-
 - A Delta object representing the changes that need to be applied for the role, if the
   computation was successful. If there was an error, this will be an empty Delta with no changes.
 
@@ -319,7 +397,7 @@ run_context implementation integrated with resolve_allowlist_blacklist to filter
 
 **Returns:**
 
-- `ResultPayload[FilteredContextResultData]`: A ResultPayload indicating the success or failure of the context gathering process for the host,
+- ResultPayload[FilteredContextResultData]: A ResultPayload indicating the success or failure of the context gathering process for the host,
   with the gathered context data for all applicable roles in the data field if successful, and any error messages in the
   error field.
 
@@ -417,5 +495,3 @@ Teardown the pyinfra state and connections after the apply operation is complete
 
 !!! note
     Should be used inside of a finally block to ensure all connections will be properly closed.
-
----

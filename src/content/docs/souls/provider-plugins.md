@@ -35,23 +35,17 @@ REGISTRATION = {
     # 1. Fully-qualified Python path to the Provider subclass (enables lazy-loading)
     "class_ref": "my_chaos_provider.main:MyProvider",
 
-    # 2. Canonical CLI identifier
+    # 2. Canonical CLI identifier: what goes before the dot in `-p myprovider.age:ITEM_ID`
     "cli_name": "myprovider",
 
-    # 3. Dynamic ephemeral flags injected into commands (`chaos apply`, `chaos provision`, etc.)
-    "flags": [
-        {
-            "args": ["--from-myprovider", "-m"],
-            "kwargs": {
-                "type": "str",
-                "nargs": 2,
-                "metavar": ("ITEM_ID", "KEY_TYPE"),
-                "help": "Retrieve ephemeral keys from MyProvider. Provide ITEM_ID and KEY_TYPE (age/gpg/vault).",
-            },
-        }
-    ],
+    # Optional, shown by `--help`, `chaos check providers` and shell completion:
+    # what the provider is, what its ITEM_ID looks like, and (only if it can't
+    # serve every key type) the key types it takes.
+    "description": "MyProvider (myprovider CLI)",
+    "item": "vault/item/field",
+    "key_types": ["age", "pgp"],
 
-    # 4. Dynamic subcommands for `chaos secrets export <provider>`
+    # 3. Dynamic subcommands for `chaos secrets export <provider>`
     "export_subcommands": {
         "name": "myprovider",
         "help": "MyProvider CLI export options",
@@ -73,7 +67,7 @@ REGISTRATION = {
         ],
     },
 
-    # 5. Dynamic subcommands for `chaos secrets import <provider>`
+    # 4. Dynamic subcommands for `chaos secrets import <provider>`
     "import_subcommands": {
         "name": "myprovider",
         "help": "MyProvider CLI import options",
@@ -130,11 +124,6 @@ class MyProvider(Provider):
     @staticmethod
     def get_import_arg_names() -> list[str]:
         return []
-
-    @staticmethod
-    def get_cli_name() -> Tuple[str, str]:
-        """Returns the flag attribute name and the config key in ~/.config/chaos/config.yml."""
-        return "from_myprovider", "myprovider"
 
     def check_status(self) -> Tuple[bool, str]:
         """Validates CLI installation and if it is authenticated."""
@@ -204,7 +193,7 @@ Point the `chaos.providers` entry point directly to your `REGISTRATION` dictiona
 myprovider = "my_chaos_provider.main:REGISTRATION"
 ```
 
-Ch-aOS inspects this entry point during plugin discovery, registers your flags and subcommands in the global CLI parser, and only imports `my_chaos_provider.main.MyProvider` when the user invokes `--from-myprovider` or `chaos secrets export myprovider`.
+Ch-aOS inspects this entry point during plugin discovery, registers your subcommands in the global CLI parser, and only imports `my_chaos_provider.main.MyProvider` when it is actually used: `-p myprovider.age:ITEM_ID` (or `-p myprovider.age` with the item in your `secret_providers` config) on any command that decrypts, or `chaos secrets export myprovider`.
 
 ---
 

@@ -48,13 +48,10 @@ from chaos.sdk.souls import Role
 
 
 class MyAwesomeRole(Role):
-    def __init__(self):
-        super().__init__(
-            name="my-role",
-            needs_secrets=True,
-            necessary_chobolo_keys=["my_role_dirs"],
-            necessary_secret_dict_keys=["api_token"],
-        )
+    name = "my-role"
+    needs_secrets = True
+    necessary_chobolo_keys = ["my_role_dirs"]
+    necessary_secret_dict_keys = ["api_token"]
 
     def get_context(
         self,
@@ -130,8 +127,7 @@ from chaos.sdk.souls import Role
 
 
 class MySimpleRole(Role):
-    def __init__(self):
-        super().__init__(name="my-simple-role")
+    name = "my-simple-role"
 
     def plan(self, state, host, delta):
         add_op(
@@ -184,10 +180,20 @@ necessary_secret_dict_keys = [
 
 Roles and Isles resolve secrets with exactly the same rule, and every missing or malformed secret is reported at once.
 
+## Running a role without packaging it
+
+While you write a role, you don't need to package and install it to try it: point `chaos apply` at the file and the class.
+
+```bash
+chaos apply ./my_role.py:MyRole --dry
+```
+
+From Python, pass the class or an instance (with whatever arguments its `__init__` takes) straight to `ApplyClient().run(tags=[...])`; see the [SDK](../advanced/sdk/apply.md). In the logbook, each role is recorded with its name and class.
+
 ## SDK Tips & Best Practices
 
 1. **Immediate Execution during Context Gathering**: If you need to evaluate dynamic system conditions before generating the plan, you can query facts immediately using `host.get_fact(Command, 'command')` inside `get_context()`.
 
 2. **Declarative Idempotency**: Always calculate changes in `delta()` using sets (`target - existing`). This ensures your role only runs operations when actual differences exist.
 
-3. **Secret Injection**: Specify `needs_secrets=True` and `necessary_secret_dict_keys=["my_key"]` (or `SecretRequirement` objects, see [Declaring Secrets](#declaring-secrets)) in your constructor. Ch-aOS will ensure decrypted secrets are safely injected in-memory into the `secrets` dictionary passed to `get_context()`.
+3. **Secret Injection**: Set `needs_secrets = True` and `necessary_secret_dict_keys = ["my_key"]` (or `SecretRequirement` objects, see [Declaring Secrets](#declaring-secrets)) on the class. Ch-aOS will ensure decrypted secrets are safely injected in-memory into the `secrets` dictionary passed to `get_context()`.

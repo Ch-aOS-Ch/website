@@ -41,7 +41,7 @@ Every client (and `Chaos`) takes the same context arguments:
 
 - `secrets_file` / `sops_file`: explicit files, overriding the team and the global config.
 
-- `providers`: secret providers to fetch decryption keys from, like `["bw.age"]` or `["default"]` (resolved from your `secret_providers` config).
+- `providers`: where to fetch decryption keys from: `"bw.age:ITEM_ID"` (a given item), `"bw.age"` (the item in your `secret_providers` config) or `"default"`. A `ProviderSpec` works too, and can carry a provider you built yourself: `ProviderSpec(provider=MyProvider(...), item_id="...", key_type="age")`.
 
 - `ephemeral_keys`: key material for this process only, like `{"age": ["AGE-SECRET-KEY-..."]}`.
 

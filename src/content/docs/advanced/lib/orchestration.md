@@ -41,6 +41,8 @@ payload = ApplyPayload(
 ```
 
 ### 2. Gathering configs and aliases
+Steps 2 and 3 can also be done in one call with `prepare_apply` (see [Building blocks](#building-blocks)); the steps below show what it does.
+
 Before running roles, you need to load the global configuration and resolve any role aliases.
 
 ```python
@@ -146,3 +148,42 @@ finally:
 ```
 
 And boom! You just orchestrated infrastructure from your own Python script, leveraging all the modularity, telemetry, and power of Ch-aOS.
+
+## Building blocks
+
+The SDK's `ApplyRun` and `ProvisionStack` are built from a few phases that you can call yourself when you need to step in between them. They are imported from the same modules as the clients.
+
+### Apply
+
+- `load_configs(payload, chobolo_config=None, *, require_chobolo=True)`: resolves the global config and the Ch-obolo, filling only what the payload leaves empty (Ch-obolo path, secrets and sops files). Pass `chobolo_config` when you already have the Ch-obolo in memory.
+- `prepare_apply(payload, chobolo_config=None)`: everything before touching a host (configs, aliases, the Roles, the fleet) and every question the run has, as one `DataGatherRequest`. Call it again once the answers are in the payload: it asks nothing new for the answered fields.
+- `load_roles(entries)`: the Roles of a run, keyed by name, from installed role names, `path/to/file.py:ClassName`, Role classes or Role instances. `is_role_file(entry)` tells a role file from a role name, by the path's suffix.
+
+```python
+from chaos.sdk.apply import ApplyPayload, prepare_apply
+
+payload = ApplyPayload(tags=["users"], chobolo="./chobolo.yml", fleet=True)
+request, prepared = prepare_apply(payload)
+
+for field in request.fields if request else []:
+    print(field.name, field.prompt)  # answer them on the payload, then prepare again
+
+if prepared.success and prepared.data:
+    roles = prepared.data["loaded_roles"]
+    fleet = prepared.data["fleet"]  # hosts, is_fleet, parallels; None until the fleet is settled
+```
+
+### Provision
+
+- `prepare_provision(payload, chobolo_config=None)`: the configs, the Pelago entries of `payload.stack_name` (from the Ch-obolo, or `payload.pelago` when given) and the Isles' questions. `data` carries `chobolo_config` and `isle_classes`.
+- `inject_outputs_into_fleet(chobolo_config, outputs)`: puts a stack's outputs (hosts, addresses, SSH credentials) into the Ch-obolo's fleet.
+- `wait_for_ssh_readiness(chobolo_config, timeout_seconds)`: waits until those hosts accept SSH; reports each one in `message` and fails listing the ones that timed out.
+
+```python
+from chaos.sdk.provision import inject_outputs_into_fleet, wait_for_ssh_readiness
+from omegaconf import OmegaConf
+
+chobolo = OmegaConf.create({"fleet": {"hosts": {}}})
+inject_outputs_into_fleet(chobolo, {"web_ip": "10.0.0.5", "ssh_user": "admin"})
+ready = wait_for_ssh_readiness(chobolo, 120)
+```

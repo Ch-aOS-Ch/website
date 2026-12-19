@@ -23,16 +23,19 @@ This represents the core orchestration data structure required to resolve roles,
 - **`dry`** (*`bool`*): If True, runs pyinfra in dry-run mode, calculating but not executing operations.
 - **`verbose`** (*`int`*): The verbosity level for Pyinfra output (1=Warning, 2=Info, 3=Debug).
 - **`v`** (*`int`*): An alias for the verbosity level.
-- **`tags`** (*`list[str]`*): The list of role tags or aliases to apply to the target hosts.
+- **`tags`** (*`list[str | Role | type[Role]]`*): The roles to apply: plugin role names or aliases,
+  `path/to/file.py:ClassName`, Role subclasses or Role instances (see `load_roles`).
 - **`chobolo`** (*`str | None`*): Optional path to explicitly override the Ch-obolo configuration file to use.
 - **`limani`** (*`str | None`*): Optional Limani plugin name to use for the Logbook database.
 - **`logbook`** (*`bool`*): If True, enables telemetry and execution recording into the Logbook.
+- **`generate_missing`** (*`bool`*): If True, missing secrets that declare a `generate` recipe are generated and saved to the secrets file (answer to the `generate_missing` gather field).
 - **`fleet`** (*`bool | str`*): If True, parses the fleet configuration from chobolo. If a string, loads the fleet configuration from that specific file path.
 - **`sudo_password_file`** (*`str | None`*): Optional path to a file containing the sudo password.
 - **`password`** (*`str | None`*): Optional string containing the sudo password.
 - **`secrets`** (*`bool`*): If True, signals that the operations require secrets and that they must be decrypted.
 - **`serial`** (*`bool`*): If True, executes pyinfra operations serially across the fleet instead of in parallel.
 - **`no_wait`** (*`bool`*): If True, executes pyinfra operations concurrently without waiting for slow hosts.
+- **`max_timeout`** (*`float | None`*): Maximum seconds for the connection phase across all hosts; None preserves pyinfra defaults.
 - **`export_logs`** (*`bool`*): If True, exports the telemetry logbook to a JSON file after the run finishes.
 - **`secrets_context`** (*`SecretsContext | dict[str, Any]`*): The context containing secret file paths and provider configurations.
 - **`confirmed_password`** (*`str`*): Internal state holding the verified sudo password if gathered interactively.
@@ -49,18 +52,10 @@ This represents the core orchestration data structure required to resolve roles,
 #### `.__init__()`
 
 ```python
-ApplyPayload.__init__(self, update_plugins: 'bool', i_know_what_im_doing: 'bool', dry: 'bool', verbose: 'int', v: 'int', tags: 'list[str]', chobolo: 'str | None', limani: 'str | None', logbook: 'bool', fleet: 'bool | str', sudo_password_file: 'str | None', password: 'str | None', secrets: 'bool', serial: 'bool', no_wait: 'bool', export_logs: 'bool', secrets_context: 'SecretsContext | dict[str, Any]', confirmed_password: 'str' = '', pyinfra_state: 'State | None' = None, target_hosts: 'list | None' = None, is_fleet_active: 'bool' = False, parallelism: 'int' = 0, fallback_to_local: 'bool' = False, decrypted_secrets: 'dict[str, Any] | None' = None, global_config: 'dict[str, Any] | None' = None)
+ApplyPayload.__init__(self, update_plugins: 'bool' = False, i_know_what_im_doing: 'bool' = False, dry: 'bool' = False, verbose: 'int' = 0, v: 'int' = 0, tags: 'list[str | Role | type[Role]] | None' = None, chobolo: 'str | None' = None, limani: 'str | None' = None, logbook: 'bool' = False, fleet: 'bool | str' = False, sudo_password_file: 'str | None' = None, password: 'str | None' = None, secrets: 'bool' = False, generate_missing: 'bool' = False, serial: 'bool' = False, no_wait: 'bool' = False, export_logs: 'bool' = False, secrets_context: 'SecretsContext | dict[str, Any] | None' = None, confirmed_password: 'str' = '', pyinfra_state: 'State | None' = None, target_hosts: 'list | None' = None, is_fleet_active: 'bool' = False, parallelism: 'int' = 0, fallback_to_local: 'bool' = False, decrypted_secrets: 'dict[str, Any] | None' = None, global_config: 'dict[str, Any] | None' = None, max_timeout: 'float | None' = None)
 ```
 
 Initialize self.  See help(type(self)) for accurate signature.
-
-#### `.to_dict()`
-
-```python
-ApplyPayload.to_dict(self) -> 'dict[str, Any]'
-```
-
-Convert payload to dictionary, recursively converting nested payloads.
 
 ---
 

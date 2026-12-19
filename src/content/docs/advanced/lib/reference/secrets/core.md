@@ -27,7 +27,7 @@ Checks if confirmation is needed for importing keys.
 
 **Returns:**
 
-- `DataGatherRequest | None`: A request for user confirmation if required, else None.
+- DataGatherRequest | None: A request for user confirmation if required, else None.
 
 ---
 
@@ -45,7 +45,7 @@ Checks if confirmation is needed for rotating/adding keys.
 
 **Returns:**
 
-- `DataGatherRequest | None`: A request for user confirmation if required, else None.
+- DataGatherRequest | None: A request for user confirmation if required, else None.
 
 ---
 
@@ -63,7 +63,24 @@ Checks if confirmation is needed for rotating/removing keys.
 
 **Returns:**
 
-- `DataGatherRequest | None`: A request for user confirmation if required, else None.
+- DataGatherRequest | None: A request for user confirmation if required, else None.
+
+---
+
+### `gatherSecSync()`
+
+```python
+gatherSecSync(payload: 'SecretsSyncPayload') -> 'DataGatherRequest | None'
+```
+
+Asks what `handleSecSync` needs: whether to generate the missing secrets that
+have a recipe (`generate_missing`), and a value for each missing one without a
+recipe (one `secret` field per key, named `values` with the key in its
+metadata, so the answer goes to `values[key]`).
+
+Reads the encrypted file only, so no decryption keys are needed. Returns None
+when there is nothing to ask (or when the declarations can't be collected;
+`handleSecSync` reports that).
 
 ---
 
@@ -81,7 +98,26 @@ Checks if confirmation is needed for setting/removing Shamir threshold.
 
 **Returns:**
 
-- `DataGatherRequest | None`: A request for user confirmation if required, else None.
+- DataGatherRequest | None: A request for user confirmation if required, else None.
+
+---
+
+### `handleEncryptSec()`
+
+```python
+handleEncryptSec(payload: 'SecretsEncryptPayload', *, session: 'KeySession | None' = None) -> 'ResultPayload[dict[str, str]]'
+```
+
+Encrypts a plaintext secrets file in-place via the active crypto engine.
+
+**Parameters:**
+
+- **`payload`** (*`SecretsEncryptPayload`*): The payload containing the target file,
+  SOPS context, and optional encryption overrides.
+
+**Returns:**
+
+- ResultPayload[dict[str, str]]: Result payload with the encrypted file path.
 
 ---
 
@@ -126,7 +162,7 @@ Imports secrets via a resolved provider.
 ### `handleReencryptSec()`
 
 ```python
-handleReencryptSec(payload: 'SecretsReencryptPayload') -> 'ResultPayload[None]'
+handleReencryptSec(payload: 'SecretsReencryptPayload', *, session: 'KeySession | None' = None) -> 'ResultPayload[None | dict]'
 ```
 
 Re-encrypts secrets via the crypto engine.
@@ -134,17 +170,18 @@ Re-encrypts secrets via the crypto engine.
 **Parameters:**
 
 - **`payload`** (*`SecretsReencryptPayload`*): The payload details for the reencryption.
+- **`session`** (*`KeySession | None`*): Optional pre-opened key session to reuse.
 
 **Returns:**
 
-- `ResultPayload[None]`: The result payload of the reencrypt operation.
+- ResultPayload[None]: The result payload of the reencrypt operation.
 
 ---
 
 ### `handleRotateAdd()`
 
 ```python
-handleRotateAdd(payload: 'SecretsRotatePayload') -> 'ResultPayload[None]'
+handleRotateAdd(payload: 'SecretsRotatePayload') -> 'ResultPayload[None | dict]'
 ```
 
 Adds a new key to the secrets backend configuration and updates secrets if requested.
@@ -155,14 +192,14 @@ Adds a new key to the secrets backend configuration and updates secrets if reque
 
 **Returns:**
 
-- `ResultPayload[None]`: The result payload of the rotation add operation.
+- ResultPayload[None]: The result payload of the rotation add operation.
 
 ---
 
 ### `handleRotateRemove()`
 
 ```python
-handleRotateRemove(payload: 'SecretsRotatePayload') -> 'ResultPayload[None]'
+handleRotateRemove(payload: 'SecretsRotatePayload') -> 'ResultPayload[None | dict]'
 ```
 
 Removes a key from the secrets backend configuration and updates secrets if requested.
@@ -173,14 +210,14 @@ Removes a key from the secrets backend configuration and updates secrets if requ
 
 **Returns:**
 
-- `ResultPayload[None]`: The result payload of the rotation remove operation.
+- ResultPayload[None]: The result payload of the rotation remove operation.
 
 ---
 
 ### `handleSecCat()`
 
 ```python
-handleSecCat(payload: 'SecretsCatPayload') -> "ResultPayload[dict[Literal['values'], list[tuple[str, str]]]]"
+handleSecCat(payload: 'SecretsCatPayload', *, session: 'KeySession | None' = None) -> "ResultPayload[dict[Literal['values'], list[tuple[str, str]]]]"
 ```
 
 Decrypts the secrets file and returns the values of the specified keys.
@@ -188,10 +225,11 @@ Decrypts the secrets file and returns the values of the specified keys.
 **Parameters:**
 
 - **`payload`** (*`SecretsCatPayload`*): The payload detailing the keys to extract.
+- **`session`** (*`KeySession | None`*): Optional pre-opened key session to reuse.
 
 **Returns:**
 
-- `ResultPayload[dict[Literal["values"], list[tuple[str, str]]]]`: The result payload containing a list of values found for the keys.
+- ResultPayload[dict[Literal["values"], list[tuple[str, str]]]]: The result payload containing a list of values found for the keys.
 
 ---
 
@@ -209,14 +247,14 @@ Resolves target files and provider details to open secrets for editing.
 
 **Returns:**
 
-- `ResultPayload[SecEditData]`: The result payload containing related file paths and settings.
+- ResultPayload[SecEditData]: The result payload containing related file paths and settings.
 
 ---
 
 ### `handleSecPrint()`
 
 ```python
-handleSecPrint(payload: 'SecretsPrintPayload') -> 'ResultPayload[dict[str, str]]'
+handleSecPrint(payload: 'SecretsPrintPayload', *, session: 'KeySession | None' = None) -> 'ResultPayload[dict[str, str]]'
 ```
 
 Decrypts the secrets file and returns the decrypted content.
@@ -224,17 +262,65 @@ Decrypts the secrets file and returns the decrypted content.
 **Parameters:**
 
 - **`payload`** (*`SecretsPrintPayload`*): The payload indicating what to print.
+- **`session`** (*`KeySession | None`*): Optional pre-opened key session to reuse.
 
 **Returns:**
 
-- `ResultPayload[dict[str, str]]`: The result payload containing the decrypted content under 'dec'.
+- ResultPayload[dict[str, str]]: The result payload containing the decrypted content under 'dec'.
+
+---
+
+### `handleSecSet()`
+
+```python
+handleSecSet(payload: 'SecretsSetPayload', *, session: 'KeySession | None' = None) -> 'ResultPayload[None]'
+```
+
+Sets one value in the encrypted secrets file (atomically, through the engine).
+
+Refuses to replace an existing key unless `payload.overwrite` is True. With
+`payload.generate`, the value is generated in memory. The value is never
+included in messages or errors.
+
+**Parameters:**
+
+- **`payload`** (*`SecretsSetPayload`*): The key, value source and context.
+
+**Returns:**
+
+- ResultPayload[None]: The result of the write.
+
+---
+
+### `handleSecSync()`
+
+```python
+handleSecSync(payload: 'SecretsSyncPayload', *, session: 'KeySession | None' = None) -> 'ResultPayload[dict[str, Any]]'
+```
+
+Syncs the secrets file with what the given Roles and Pelago stacks declare.
+
+Missing secrets with a `generate` recipe are generated when
+`payload.generate_missing` is True; missing ones without a recipe take their
+value from `payload.values`. Use `gatherSecSync` to ask for both. Everything
+is written at once, atomically. The result never contains secret values.
+
+**Parameters:**
+
+- **`payload`** (*`SecretsSyncPayload`*): Roles, stacks, answers and context.
+
+**Returns:**
+
+- ResultPayload[dict[str, Any]]: Success when every declared secret is
+  present and valid. `data` has `written`, `pending`, `sources` and
+  `secrets_file`.
 
 ---
 
 ### `handleSetShamir()`
 
 ```python
-handleSetShamir(payload: 'SecretsSetShamirPayload') -> 'ResultPayload[None]'
+handleSetShamir(payload: 'SecretsSetShamirPayload') -> 'ResultPayload[None | dict]'
 ```
 
 Sets or removes the Shamir threshold for a given creation rule in the configuration.
@@ -245,7 +331,7 @@ Sets or removes the Shamir threshold for a given creation rule in the configurat
 
 **Returns:**
 
-- `ResultPayload[None]`: The result payload indicating success or failure.
+- ResultPayload[None]: The result payload indicating success or failure.
 
 ---
 
@@ -263,6 +349,16 @@ Lists registered keys in the secrets backend configuration.
 
 **Returns:**
 
-- `ResultPayload[set[str]]`: The result payload containing a set of key fingerprints or names.
+- ResultPayload[set[str]]: The result payload containing a set of key fingerprints or names.
 
 ---
+
+### `secret_key_exists()`
+
+```python
+secret_key_exists(payload: 'SecretsSetPayload') -> 'bool'
+```
+
+Whether `payload.key` already exists in the secrets file, without decrypting it.
+
+SOPS never encrypts keys, so the encrypted file can be read as-is.

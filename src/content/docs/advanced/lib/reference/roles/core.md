@@ -57,22 +57,34 @@ Abstract base class for roles in the Ch-aOS framework.
     plan: This method should only stack the actions needed in pyinfra operations to achieve
         the desired state.
 
+**Attributes:**
+
+- **`name`** (*`str`*): The role's name (required).
+- **`needs_secrets`** (*`bool`*): Whether the role needs secrets from the secrets file. Defaults to False.
+- **`necessary_chobolo_keys`** (*`Sequence[str]`*): The Ch-obolo keys the role reads. Defaults to ().
+- **`necessary_secret_dict_keys`** (*`Sequence[str | SecretRequirement]`*): The secrets the role needs,
+  as plain keys or SecretRequirement objects (description, optional/default, pattern,
+  aliases, generate). Defaults to ().
+
 **Methods:**
 
 #### `.__init__()`
 
 ```python
-Role.__init__(self, name: 'str', needs_secrets: 'bool' = False, necessary_chobolo_keys: 'list[str]' = [], necessary_secret_dict_keys: 'list[str]' = [])
+Role.__init__(self) -> 'None'
 ```
 
-Initializes a Role.
+Roles declare their settings as class attributes:
 
-**Parameters:**
+    class Users(Role):
+        name = "users"
+        needs_secrets = True
+        necessary_chobolo_keys = ["users"]
+        necessary_secret_dict_keys = ["user_secrets"]
 
-- **`name`** (*`str`*): The name of the role.
-- **`needs_secrets`** (*`bool, optional`*): Indicates if the role requires secrets to operate. Defaults to False.
-- **`necessary_chobolo_keys`** (*`list[str], optional`*): The list of configuration keys required from the chobolo state. Defaults to [].
-- **`necessary_secret_dict_keys`** (*`list[str], optional`*): The list of secret keys required from the secrets store. Defaults to [].
+A role that takes arguments defines its own `__init__`, calls
+`super().__init__()` and may set any of them on `self` instead.
+A role without a `name` is refused when the run loads it.
 
 #### `.delta()`
 
@@ -113,7 +125,7 @@ Optional method to implement for roles that require context data from the system
 
 **Returns:**
 
-- `dict[str, Any]`: A dictionary containing the context for the role.
+- dict[str, Any]: A dictionary containing the context for the role.
 
 !!! note
     This method should be implemented by subclasses to return the necessary data and
@@ -142,4 +154,3 @@ Plan the actions needed to achieve the desired state.
     This method should be implemented by subclasses to stack the actions needed in
     pyinfra operations to achieve the desired state.
 
----
