@@ -56,7 +56,7 @@ print(client.outputs(stack_name="dev").data)
 client.cancel(stack_name="dev")
 ```
 
-`client.load_chobolo(**params)` returns the Ch-obolo the provision runs with (resolved from your configs, like `start()` does), without opening the stack: handy for putting the outputs of an existing stack into its fleet, as the next section does after `up()`.
+`client.load_chobolo(**params)` returns the Ch-obolo the provision runs with (resolved from your configs, like `start()` does), without opening the stack. Pass `outputs=...` to inject an existing stack's outputs straight into its fleet.
 
 ## Applying Roles to what you provisioned
 
@@ -138,12 +138,12 @@ Read the outputs of an already-provisioned stack, inject them into its resolved 
 
 ```python
 from chaos.sdk import Chaos
-from chaos.sdk.provision import inject_outputs_into_fleet
 
 chaos = Chaos(team="acme.dev.ops")
 outputs = chaos.provision.outputs(stack_name="dev").unwrap()
-chobolo = chaos.provision.load_chobolo(stack_name="dev", chobolo="./chobolo.yml").unwrap()
-inject_outputs_into_fleet(chobolo, outputs)
+chobolo = chaos.provision.load_chobolo(
+    stack_name="dev", chobolo="./chobolo.yml", outputs=outputs
+).unwrap()
 
 with chaos.secrets.session() as sec:
     with chaos.apply.run(
