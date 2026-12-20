@@ -174,7 +174,27 @@ The ones that change files have questions: check `gather("rotate_add" | "rotate_
 
 ### App bootstrap from a YAML spec (no `.env`, no `os.environ`)
 
-Commit a `secretspec.yaml` declaring required vault keys, optional defaults, regex patterns, and ephemeral generators, then resolve everything in one decrypt straight into memory:
+Commit a `secretspec.yaml` declaring required vault keys, optional defaults, regex patterns, and ephemeral generators:
+
+```yaml
+# secretspec.yaml
+stripe.api_key:
+  pattern: "^sk_(live|test)_\\w+$"
+  description: "Stripe dashboard > API keys."
+db.pass:
+  type: password
+  length: 32
+api.token:
+  generate: "hex:32"
+  aliases: ["old.token"]
+smtp.relay:
+  required: false
+  default: localhost
+deploy.ssh: "ssh"
+api.url: null
+```
+
+Then resolve everything in one decrypt straight into memory:
 
 ```python
 import yaml
