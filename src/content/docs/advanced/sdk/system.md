@@ -25,3 +25,33 @@ explained = system.explain(topics=["secrets"], details="basic").data
 - `explain(topics=[...])`: the explanations Roles and plugins ship, at a `details` and `complexity` level (details is a filter that will run only on the CLI).
 
 - `styx(styx_commands="list" | "invoke" | "destroy", entries=[...])`: lists, installs or removes plugins from the Styx registry.
+
+## Use cases
+
+### Pre-flight environment check in automation scripts
+
+Verify required binaries (`sops`, `age`, `pulumi`) and installed Roles before kicking off a deployment pipeline:
+
+```python
+from chaos.sdk.system import SystemClient
+
+system = SystemClient()
+deps = system.check(checks="deps", json=True).unwrap()
+roles = system.check(checks="roles", json=True).unwrap()
+```
+
+### Bootstrapping a fresh workstation or CI runner
+
+Install the required Souls from Styx, configure default paths, and generate a starter Ch-obolo template in one script:
+
+```python
+from pathlib import Path
+from chaos.sdk.system import SystemClient
+
+system = SystemClient()
+system.styx(styx_commands="invoke", entries=["ch-aronte", "chaos-dots"]).unwrap()
+system.set_defaults(chobolo_file="~/infra/chobolo.yml", secrets_file="~/infra/secrets.yml").unwrap()
+
+template = system.init(targets=["users", "pkgs"]).unwrap()
+Path("chobolo_template.yml").write_text(str(template), encoding="utf-8")
+```

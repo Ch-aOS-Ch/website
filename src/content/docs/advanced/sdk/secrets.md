@@ -169,3 +169,59 @@ secrets.reencrypt()
 - `export_keys` / `import_keys` move keys to and from a password manager (see `SecretsExportPayload` and `SecretsImportPayload`).
 
 The ones that change files have questions: check `gather("rotate_add" | "rotate_remove" | "set_shamir" | "import_keys", ...)` first if you want to confirm with a human.
+
+## Use cases
+
+### App bootstrap from a YAML spec (no `.env`, no `os.environ`)
+
+Commit a `secretspec.yaml` declaring required vault keys, optional defaults, regex patterns, and ephemeral generators, then resolve everything in one decrypt straight into memory:
+
+```python
+import yaml
+from chaos.sdk.secrets import SecretsClient
+
+with open("secretspec.yaml", encoding="utf-8") as f:
+    spec = yaml.safe_load(f)
+
+with SecretsClient(team="acme.backend.prod", providers=["bw.age"]).session() as sec:
+    creds = sec.resolve(spec).unwrap()
+
+db_password = creds["db.pass"]
+```
+
+### Zero-key CI/CD gate on Pull Requests
+
+Validate that every secret required by your app or Roles exists in `secrets.yml` **without giving the PR runner any decryption key** (`decrypt=False` reads only the plaintext SOPS key tree):
+
+```python
+from chaos.sdk.secrets import SecretRequirement, SecretsClient
+
+sec = SecretsClient(secrets_file="./secrets.yml", sops_file="./.sops.yaml")
+reqs = [
+    SecretRequirement("stripe.api_key", pattern=r"^sk_live_\w+$"),
+    SecretRequirement("rke2.token", generate="hex:32"),
+]
+
+# Runs on untrusted PRs with zero keys; pass decrypt=True on deploy jobs to also check patterns
+report = sec.check(reqs, decrypt=False)
+if not report.success:
+    raise SystemExit("\n".join(report.error))
+```
+
+### Atomic batch rotation and cleanup
+
+Rotate multiple credentials in one atomic SOPS rewrite and remove retired keys using a single multi-provider session:
+
+```python
+from chaos.sdk.secrets import SecretsClient
+
+with SecretsClient(team="acme.infra.prod", providers=["dp.age", "bw.vault"]).session() as sec:
+    sec.set_values(
+        {
+            "app.signing_key": sec.generate("hex:32"),
+            "db.password": sec.generate({"type": "password", "length": 32}),
+        },
+        overwrite=True,
+    ).unwrap()
+    sec.delete_value("app.legacy_key", missing_ok=True).unwrap()
+```

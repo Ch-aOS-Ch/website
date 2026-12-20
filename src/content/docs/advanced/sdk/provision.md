@@ -98,3 +98,65 @@ with chaos.secrets.session() as sec:
 ```
 
 `inject_outputs_into_fleet` understands outputs shaped as a `hosts` (or `fleet.hosts`) mapping or list, per-host outputs (`web_ip`, `db_host`...) and shared credentials (`ssh_key`, `ssh_user`, `ssh_port`...).
+
+## Use cases
+
+### Pull-request preview gate in CI
+
+Run a non-mutating `preview()` in CI and block merges when a change would destroy resources unexpectedly:
+
+```python
+from chaos.sdk.provision import ProvisionClient
+
+client = ProvisionClient(team="acme.infra.prod", providers=["bw.age"])
+with client.stack(stack_name="prod", chobolo="./chobolo.yml", secrets=True) as stack:
+    stack.start().unwrap()
+    preview = stack.preview().unwrap()
+    summary = preview.get("change_summary", {})
+    if summary.get("delete", 0) > 0:
+        raise SystemExit(f"Blocked: preview includes destructive changes ({summary})")
+```
+
+### Ephemeral test environment (`up` -> test -> `destroy`)
+
+Spin up a throwaway stack for integration tests and guarantee teardown even if tests fail:
+
+```python
+from chaos.sdk.provision import ProvisionClient
+
+client = ProvisionClient(team="acme.dev.ci")
+with client.stack(stack_name="e2e", chobolo="./chobolo.yml", secrets=True) as stack:
+    stack.start().unwrap()
+    try:
+        outputs = stack.up(on_output=print).unwrap() or {}
+        # run_integration_tests(outputs)
+    finally:
+        stack.destroy(on_output=print).unwrap()
+```
+
+### Re-applying Roles to an existing stack without `up()`
+
+Read the outputs of an already-provisioned stack, inject them into its resolved Ch-obolo, and re-run Day-2 configuration directly:
+
+```python
+import os
+from chaos.sdk import Chaos
+from chaos.sdk.provision import inject_outputs_into_fleet
+
+chaos = Chaos(team="acme.dev.ops")
+outputs = chaos.provision.outputs(stack_name="dev").unwrap()
+chobolo = chaos.provision.load_chobolo(stack_name="dev", chobolo="./chobolo.yml").unwrap()
+inject_outputs_into_fleet(chobolo, outputs)
+
+with chaos.apply.run(
+    chobolo_config=chobolo,
+    tags=["nginx"],
+    fleet=True,
+    password=os.environ["SUDO_PASSWORD"],
+) as run:
+    run.start().unwrap()
+    run.delta().unwrap()
+    if run.has_changes:
+        run.plan().unwrap()
+        run.execute().unwrap()
+```

@@ -131,3 +131,71 @@ The stages are `roles_loading` (`tags`), `decrypting_secrets`, `setup_pyinfra` (
 
 - `chobolo_config=`: a Ch-obolo you already have in memory (an `omegaconf.DictConfig`), instead of reading `chobolo`. This is how the post-provision apply runs on the fleet a stack just created.
 - `session=`: an open key session, so the keys are not fetched again (see `SecretsClient.session`).
+
+## Use cases
+
+### Drift detection in CI (`dry=True`)
+
+Run `start()` and `delta()` against a fleet on a schedule and fail the job if any host drifted from the declared Ch-obolo, without mutating anything:
+
+```python
+import os
+from chaos.sdk.apply import ApplyClient
+
+client = ApplyClient(team="acme.infra.prod")
+with client.run(
+    tags=["base", "nginx"],
+    fleet=True,
+    dry=True,
+    password=os.environ["SUDO_PASSWORD"],
+) as run:
+    run.start().unwrap()
+    run.delta().unwrap()
+    if run.has_changes:
+        drifted = [(d.host.name, d.role.name) for d in run.deltas if d.has_changes]
+        raise SystemExit(f"Configuration drift detected: {drifted}")
+```
+
+### Acquiring host locks between `prepare()` and `connect()`
+
+Split `start()` when your orchestrator needs the resolved host list before opening SSH connections (for example, to acquire distributed host locks or start a bastion tunnel):
+
+```python
+from chaos.sdk.apply import ApplyClient
+
+client = ApplyClient(team="acme.infra.prod")
+with client.run(tags=["nginx"], fleet=True, secrets=True) as run:
+    run.prepare().unwrap()
+    hosts = list(run.payload.target_hosts or [])
+    # acquire_locks(hosts)
+    run.connect().unwrap()
+    run.delta().unwrap()
+    if run.has_changes:
+        run.plan().unwrap()
+        run.execute().unwrap()
+```
+
+### Sharing one `KeySession` across secrets sync and apply
+
+Sync missing auto-generatable secrets and immediately apply the Roles using the same fetched keys:
+
+```python
+import os
+from chaos.sdk import Chaos
+
+chaos = Chaos(team="acme.dev.ops", providers=["bw.age"])
+with chaos.secrets.session() as sec:
+    sec.sync(roles=["rke2"], generate_missing=True).unwrap()
+    with chaos.apply.run(
+        tags=["rke2"],
+        fleet=True,
+        secrets=True,
+        password=os.environ["SUDO_PASSWORD"],
+        session=sec.key_session,
+    ) as run:
+        run.start().unwrap()
+        run.delta().unwrap()
+        if run.has_changes:
+            run.plan().unwrap()
+            run.execute().unwrap()
+```

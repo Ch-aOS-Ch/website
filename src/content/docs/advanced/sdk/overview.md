@@ -106,6 +106,50 @@ Each field also carries how to ask it (`input_type`: `boolean`, `choice`, `secre
 
 If you are authoring plugins rather than driving Ch-aOS from scripts, `chaos.sdk.souls` re-exports all base classes and contracts (`Role`, `Isle`, `Boat`, `Limani`, `Provider`, `KeyBackend`, `Engine`, `SecretGenerator`). See the [Souls documentation](../../souls/development.md) for how to build and register them.
 
+## Use cases
+
+### End-to-end automation sharing one key session
+
+Open one `SecretsClient.session()` when a script spans multiple domains (`secrets`, `apply`, `ramble`) so password managers and KMS providers are queried once:
+
+```python
+from chaos.sdk import Chaos
+
+chaos = Chaos(team="acme.dev.ops", providers=["bw.age"])
+
+with chaos.secrets.session() as sec:
+    sec.set_values({"app.api_key": sec.generate("hex:32")}, overwrite=True).unwrap()
+
+    with chaos.apply.run(tags=["app"], fleet=True, secrets=True, session=sec.key_session) as run:
+        run.start().unwrap()
+        run.delta().unwrap()
+        if run.has_changes:
+            run.plan().unwrap()
+            run.execute().unwrap()
+
+    runbook = chaos.ramble.read(targets=["ops.rotation"], session=sec.key_session).unwrap()
+```
+
+### Building a custom frontend without blocking on `input()`
+
+Because every client exposes `gather()` and returns `ResultPayload`, you can drive Ch-aOS from a web UI, Slack bot, or background worker without tying it to a terminal:
+
+```python
+from chaos.sdk import Chaos
+
+chaos = Chaos(team="acme.dev.ops")
+params = {"roles": ["rke2"]}
+
+request = chaos.secrets.gather("sync", **params)
+if request is not None:
+    # Render request.fields in your UI/bot and collect answers by field.name
+    for field in request.fields:
+        if field.name == "generate_missing":
+            params["generate_missing"] = True
+
+result = chaos.secrets.sync(**params)
+```
+
 ## Going deeper
 
 The clients are thin: each method builds a payload and calls a handler. When you need a step the clients don't expose, like running the apply phases one by one with your own logic in between, the [Lib](../lib/overview.md) documents those payloads, handlers and phases.

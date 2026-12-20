@@ -44,3 +44,41 @@ for field in request.fields if request else []:
 
 pages = ramble.read(**params).data
 ```
+
+## Use cases
+
+### Automated incident or deploy runbook recording
+
+Create a structured YAML note from a deployment script and encrypt only the sensitive keys while leaving metadata searchable:
+
+```python
+from chaos.sdk import Chaos
+
+chaos = Chaos(team="acme.dev.ops", providers=["bw.age"])
+note = (
+    "title: Release 2.4.0\n"
+    "tags: [release, prod]\n"
+    "recovery_token: temporary-token\n"
+)
+
+with chaos.secrets.session() as sec:
+    chaos.ramble.create(target="releases.v2-4-0", content=note, confirmed=True).unwrap()
+    chaos.ramble.encrypt(
+        target="releases.v2-4-0", keys=["recovery_token"], session=sec.key_session
+    ).unwrap()
+```
+
+### Searching and reading encrypted runbooks in one key session
+
+Reuse a `KeySession` from `SecretsClient.session()` across `find()` and `read()` so decryption keys are fetched once even when searching many encrypted pages:
+
+```python
+from chaos.sdk import Chaos
+
+chaos = Chaos(team="acme.dev.ops", providers=["bw.age"])
+
+with chaos.secrets.session() as sec:
+    matches = chaos.ramble.find(tag="database", session=sec.key_session).unwrap()
+    if matches:
+        pages = chaos.ramble.read(targets=matches, session=sec.key_session).unwrap()
+```

@@ -45,3 +45,36 @@ result = team.permit(team="acme.dev", name="dex", environment="prod")
 ## Questions
 
 `gather("init" | "deactivate" | "prune" | "join" | "approve" | "permit" | "remove", **params)` asks what is missing: confirmations (`confirmed`), and for `init` whether to create a git repository (`init_git`), replace an existing sops configuration (`overwrite_sops`), which key backends to use (`key_backends`) and whether to use Vault (`use_vault`, `continue_no_vault`). For the people commands, it asks for any of `team`, `name`, `key`... that you didn't pass.
+
+## Use cases
+
+### Automated member onboarding (join -> approve -> permit -> re-encrypt)
+
+Grant a new team member access to an environment and immediately re-encrypt the environment's secrets using a single `KeySession`:
+
+```python
+from chaos.sdk import Chaos
+
+chaos = Chaos(team="acme.dev.prod", providers=["bw.age"])
+
+chaos.team.join(team="acme.dev", name="dex", key_type="age", key="age1newmember...").unwrap()
+chaos.team.approve(team="acme.dev", name="dex", approver_name="ana").unwrap()
+chaos.team.permit(team="acme.dev", name="dex", environment="prod").unwrap()
+
+with chaos.secrets.session() as sec:
+    sec.reencrypt().unwrap()
+```
+
+### Clean offboarding (remove -> rotate key out)
+
+Removing a member from team metadata does not revoke their key from encrypted files — pair `team.remove()` with `SecretsClient.rotate_remove()` so future commits and existing files drop their recipient immediately:
+
+```python
+from chaos.sdk import Chaos
+
+chaos = Chaos(team="acme.dev.prod", providers=["bw.age"])
+
+chaos.team.remove(team="acme.dev", name="dex").unwrap()
+with chaos.secrets.session() as sec:
+    sec.rotate_remove(type="age", keys=["age1former..."], update_confirmed=True).unwrap()
+```
