@@ -15,9 +15,10 @@ token = secrets.get("rke2_token").data                      # one value
 creds = secrets.get(["db.user", "db.password"]).data        # {key: value}
 port = secrets.get("db.port", default="5432").data          # fallback when missing
 certs = secrets.get(["cert.pem", "cert.pub"], default=None).data          # {key: value}, value defaults to None
+token = secrets.get("api.token", generate="hex:32").data   # generated in memory when missing
 ```
 
-- `get(keys, default=...)`: a `str` key returns the value, a list returns `{key: value}`. A missing key fails the call, unless you give a `default`.
+- `get(keys, default=..., generate=...)`: a `str` key returns the value, a list returns `{key: value}`. A missing key fails the call, unless you give a `default` or a `generate` spec (not both). An empty list always fails.
 
 - `cat(keys)`: the same lookup, as `data["values"]`, a list of `(key, value)` pairs.
 
@@ -26,6 +27,59 @@ certs = secrets.get(["cert.pem", "cert.pub"], default=None).data          # {key
 - `has(key)`: whether the key exists. It reads the encrypted file only, so it needs no decryption keys at all.
 
 Keys are paths: `db.password` is `password` inside `db`. Only the dot nests, so literal keys like `proxmoxve:apiToken` work as they are written in the file.
+
+## Generating without saving
+
+Sometimes you want a value whether or not it is in the file, without writing to it: a throwaway environment, a dry run, a test. `get(..., generate=spec)` and `resolve(specs)` fill missing keys with a generated value. `generate(spec)` makes one on its own.
+
+```python
+from chaos.sdk.secrets import SecretsClient
+
+secrets = SecretsClient(team="acme.dev.ops")
+
+pw = SecretsClient.generate("password:24")        # no file, no keys, no session
+
+with secrets.session() as sec:
+    one = sec.get("api.token", generate="hex:32").data
+    many = sec.get(["db.user", "db.pass"], generate="password:24").data
+```
+
+- Only missing keys are generated, and each one gets its own value. With a list, `db.user` and `db.pass` never share a value, which is what `default=` would do.
+- An invalid spec fails the call even when every key exists.
+- **Nothing is saved.** Each run where the key is missing gives a new value. Use `set_value(key, generate=...)` or `sync(generate_missing=True)` to keep it.
+
+### Each key with its own rules: `resolve`
+
+`resolve` takes `{key: spec}` and turns each spec into a [`SecretRequirement`](../../souls/roles.md#declaring-secrets), so a key can have its own generator, `pattern`, `aliases` or `default`:
+
+```python
+with secrets.session() as sec:
+    secs = sec.resolve({
+        "db.pass": {"generate": {"type": "password", "length": 32}, "pattern": r".{32}"},
+        "stripe.key": {"pattern": r"sk_(live|test)_\w+", "description": "Stripe dashboard > API keys."},
+        "legacy.token": {"aliases": ["old.token"]},
+        "smtp.relay": {"required": False, "default": "localhost"},
+        "k2": "hex:32",
+        "deploy": "ssh",
+        "api.url": None,
+    }).unwrap()
+```
+
+A spec can be:
+
+| Spec | Means |
+|---|---|
+| `None` | Required, nothing to generate. |
+| A `str`, or a mapping with `type` | A generate spec (`"hex:32"`, `"ssh"`, `{"type": "password", "length": 32}`). |
+| Any other mapping | `SecretRequirement` fields: `generate`, `required`, `default`, `pattern`, `description`, `aliases`. Unknown fields are refused (it's `pattern`, not `regex`). |
+| A `SecretRequirement` | Used as is. Its `key` must match. |
+
+How each key is resolved:
+- If it is missing and has `generate`, a value is generated and checked against `pattern`. The recipe wins over `required` and `default`.
+- If it is missing without `generate`: a required key is an error, and an optional key takes its `default`. Without a default it is left out of the result: `default=None` means "no default", as in Roles and Isles.
+- If it exists, it is checked against `pattern`.
+
+Every spec is checked before decrypting, and every error is reported at once, naming the key (never the value). As with `get(..., generate=)`, nothing is saved. An empty `specs` fails.
 
 ## Writing
 

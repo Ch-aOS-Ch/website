@@ -105,6 +105,18 @@ values, errors = resolve_requirements(secrets_dict, requirements)
 # `values` maps each key to its value; `errors` lists every missing/malformed one (never the values)
 ```
 
+To fill missing secrets that have a `generate` recipe instead of reporting them, use `resolve_or_generate`. The values are generated in memory and checked against `pattern`, and nothing is written. `requirement_from_spec` turns one loose spec (`None`, `"hex:32"`, `{"type": ...}`, a mapping of `SecretRequirement` fields, or a `SecretRequirement`) into a requirement for a key. Unknown fields are refused. Together they are what `SecretsClient.resolve` runs:
+
+```python
+from chaos.sdk.secrets import requirement_from_spec, resolve_or_generate
+
+requirements = {
+    "db.pass": requirement_from_spec("db.pass", {"generate": "password:32", "pattern": r".{32}"}),
+    "api.url": requirement_from_spec("api.url", None),
+}
+values, errors = resolve_or_generate(secrets_dict, requirements)
+```
+
 Lookup is exact: only `.` nests, and `"."` is the whole file. `chaos.lib.secret_backends.preflight.contract_preflight` runs the same check over the **encrypted** file (SOPS never encrypts keys), so presence can be verified without any decryption key.
 
 ---
