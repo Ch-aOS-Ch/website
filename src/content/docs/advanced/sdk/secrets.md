@@ -81,7 +81,7 @@ How each key is resolved:
 
 Every spec is checked before decrypting, and every error is reported at once, naming the key (never the value). As with `get(..., generate=)`, nothing is saved. An empty `specs` fails.
 
-## Writing
+## Writing and deleting
 
 ```python
 from chaos.sdk.secrets import SecretsClient
@@ -91,23 +91,37 @@ secrets = SecretsClient(team="acme.dev.ops")
 secrets.set_value("api.token", value="s3cr3t")
 secrets.set_value("rke2_token", generate="hex:32")
 secrets.set_value("db.password", generate={"type": "password", "length": 40}, overwrite=True)
+
+secrets.set_values(
+    {"app.signing_key": secrets.generate("hex:32"), "db.user": "app"},
+    overwrite=True,
+)
+secrets.delete_value("app.legacy_key", missing_ok=True)
+secrets.delete_values(["old.a", "old.b"], missing_ok=True)
 ```
 
-`set_value` writes one key: the `value` you give, or one made by a generator. Existing keys are only replaced with `overwrite=True`. The file is decrypted once, changed in memory and encrypted once, then swapped atomically.
+- `set_value(key, value=..., generate=..., overwrite=False)`: writes one key, either the given `value` or one made by a generator. Existing keys are only replaced with `overwrite=True`. The file is decrypted once, changed in memory and encrypted once, then swapped atomically.
+- `set_values(values, overwrite=False)`: writes multiple `{key: value}` entries atomically in one rewrite. Refuses to overwrite any existing key unless `overwrite=True`, and fails if `values` is empty.
+- `delete_value(key, missing_ok=False)` / `delete_values(keys, missing_ok=False)`: removes one or more keys atomically in one batch. Fails if a key is missing unless `missing_ok=True`.
 
 Generators, as a short form (`"hex:32"`) or a mapping:
 
-| Type | Options |
-|---|---|
-| `password` | `length` (default 32), `charset` (`alphanumeric`, `safe` or `ascii`) |
-| `hex` | `bytes` (default 32, so 64 characters) |
-| `base64` | `bytes` (default 32, so 44 characters) |
-| `uuid` | none (it's just a UUID4) |
-| `ssh_private_key` | `algorithm` (`ed25519` by default (will change to a post-quantum solution once that's available and stable), or `rsa`), `bits` (rsa only). Stores both the private and the public key. |
+| Type | Aliases | Options |
+|---|---|---|
+| `password` | — | `length` (default 32), `charset` (`alphanumeric`, `safe` or `ascii`) |
+| `hex` | — | `bytes` (default 32, so 64 characters) |
+| `base64` | `b64` | `bytes` (default 32, so 44 characters) |
+| `uuid` | — | none (it's just a UUID4) |
+| `ssh_private_key` | `ssh`, `ssh_ed25519` | `algorithm` (`ed25519` by default (will change to a post-quantum solution once that's available and stable), or `rsa`), `bits` (rsa only). Returns `{"private": ..., "public": ...}` and stores both keys. |
+
+## Preflight and validation
+
+- `check(requirements, decrypt=False)`: validates declared requirements (an iterable of key strings, `SecretRequirement`s, or spec mappings, or a `{key: SecretRequirement}` mapping) against the secrets file. With `decrypt=False` (default), it runs a zero-key check against the plaintext SOPS key tree; with `decrypt=True`, it decrypts (reusing any open session) and also validates `pattern` regexes. Secret values are never included in the returned report.
+- `preflight_keys(key_type="")`: inspects the sops configuration and configured providers to report which key types and provider challenges decryption will need, without decrypting.
 
 ## One key lookup for many calls
 
-Fetching decryption keys can be slow (a password manager CLI, a Vault login). `session()` fetches them once and reuses them for every call inside the block:
+Fetching decryption keys can be slow (a password manager CLI, a Vault login). `session(on_event=...)` fetches them once and yields a scoped `SecretsClient` that reuses them for every call inside the block (thread-safe: it does not mutate the original client). Pass `on_event` (`Callable[[FetchEvent], None]`) to observe key-fetch events, and share `sec.key_session` with `ApplyClient.run`, `ProvisionClient.stack` or `RambleClient` calls via `session=`:
 
 ```python
 from chaos.sdk.secrets import SecretsClient

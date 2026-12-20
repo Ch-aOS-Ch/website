@@ -18,12 +18,12 @@ ramble.move(old="runbooks.db-restore", new="runbooks.postgres-restore")
 ```
 
 - `create(target, content=...)`: creates a journal, or a page inside one. Without `content` you get an empty page to fill (the CLI opens your editor on it).
-- `read(targets=[...])`: `data` is `{target: content}`, decrypted when needed. `values=[...]` picks only some keys.
+- `read(targets=[...], session=...)`: `data` is `{target: content}`, decrypted when needed. `values=[...]` picks only some keys.
 - `edit(target)`: returns the file to open (and whether it is encrypted); the editing itself is up to you.
-- `find(find_term=..., tag=...)`: page names matching a term or a tag.
-- `encrypt(target, keys=[...])`: encrypts the given keys of a page.
+- `find(find_term=..., tag=..., session=...)`: page names matching a term or a tag.
+- `encrypt(target, keys=[...], session=...)`: encrypts the given keys of a page.
 - `move(old, new)`, `delete(ramble)`: rename or remove pages and journals.
-- `update_keys()`: re-encrypts every rambling with the current keys, after a rotation.
+- `update_keys(session=...)`: re-encrypts every rambling with the current keys, after a rotation.
 
 ## Questions
 

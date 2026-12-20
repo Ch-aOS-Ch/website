@@ -72,6 +72,11 @@ if not result.success:
         print(f"ERROR: {err}")
 ```
 
+For scripts that prefer to fail fast instead of checking `result.success` every time, `ResultPayload` provides two helpers:
+
+- `unwrap()`: returns `data` when `success` is `True`, otherwise raises `ResultError` (importable from `chaos.sdk.core`, carrying `.result` and `.errors`).
+- `unwrap_or(default)`: returns `data` when `success` is `True` and `data` is not `None`, otherwise `default`.
+
 ## Questions: gather, answer, call
 
 Some calls need answers first, things like confirming a deletion, a sudo password, whether the missing secrets should be generated. Those clients have a `gather` method that returns the questions (a `DataGatherRequest`) or `None` when there is nothing to ask.
