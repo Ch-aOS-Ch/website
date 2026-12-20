@@ -5,35 +5,34 @@ title: "Apply"
 `ApplyClient` applies Roles to hosts. Unlike the other clients, an apply can't be just one call, because you look at what would change before changing it. So `run` gives you an `ApplyRun`, and you walk it step by step.
 
 ```python
-import os
+from chaos.sdk import Chaos
 
-from chaos.sdk.apply import ApplyClient
+chaos = Chaos(team="acme.dev.ops")
+with chaos.secrets.session() as sec:
+    params = {
+        "tags": ["rke2"],
+        "chobolo": "./chobolo.yml",
+        "fleet": True,
+        "password": sec.get("sudo_pass", "").unwrap(),
+    }
 
-client = ApplyClient(team="acme.dev.ops")
-params = {
-    "tags": ["rke2"],
-    "chobolo": "./chobolo.yml",
-    "fleet": True,
-    "password": os.environ["SUDO_PASSWORD"],
-}
+    request = chaos.apply.gather(**params)
+    for field in request.fields if request else []:
+        if field.name in ("secrets", "fallback_to_local"):
+            params[field.name] = True  # allow secrets to be used and for the apply to fallback to your machine
 
-request = client.gather(**params)
-for field in request.fields if request else []:
-    if field.name in ("secrets", "fallback_to_local"):
-        params[field.name] = True # allow secrets to be used and for the apply to fallback to your machine
+    with chaos.apply.run(**params, session=sec.key_session) as run:
+        started = run.start()
+        if not started.success:
+            raise SystemExit("\n".join(started.error))
 
-with client.run(**params) as run:
-    started = run.start()
-    if not started.success:
-        raise SystemExit("\n".join(started.error))
+        run.delta()
+        for d in run.deltas:
+            print(d.host.name, d.role.name, "+", d.delta.to_add, "-", d.delta.to_remove)
 
-    run.delta()
-    for d in run.deltas:
-        print(d.host.name, d.role.name, "+", d.delta.to_add, "-", d.delta.to_remove)
-
-    if run.has_changes:
-        run.plan()
-        result = run.execute()
+        if run.has_changes:
+            run.plan()
+            result = run.execute()
 ```
 
 ## The params
@@ -139,21 +138,22 @@ The stages are `roles_loading` (`tags`), `decrypting_secrets`, `setup_pyinfra` (
 Run `start()` and `delta()` against a fleet on a schedule and fail the job if any host drifted from the declared Ch-obolo, without mutating anything:
 
 ```python
-import os
-from chaos.sdk.apply import ApplyClient
+from chaos.sdk import Chaos
 
-client = ApplyClient(team="acme.infra.prod")
-with client.run(
-    tags=["base", "nginx"],
-    fleet=True,
-    dry=True,
-    password=os.environ["SUDO_PASSWORD"],
-) as run:
-    run.start().unwrap()
-    run.delta().unwrap()
-    if run.has_changes:
-        drifted = [(d.host.name, d.role.name) for d in run.deltas if d.has_changes]
-        raise SystemExit(f"Configuration drift detected: {drifted}")
+chaos = Chaos(team="acme.infra.prod")
+with chaos.secrets.session() as sec:
+    with chaos.apply.run(
+        tags=["base", "nginx"],
+        fleet=True,
+        dry=True,
+        password=sec.get("sudo_pass", "").unwrap(),
+        session=sec.key_session,
+    ) as run:
+        run.start().unwrap()
+        run.delta().unwrap()
+        if run.has_changes:
+            drifted = [(d.host.name, d.role.name) for d in run.deltas if d.has_changes]
+            raise SystemExit(f"Configuration drift detected: {drifted}")
 ```
 
 ### Acquiring host locks between `prepare()` and `connect()`
@@ -180,7 +180,6 @@ with client.run(tags=["nginx"], fleet=True, secrets=True) as run:
 Sync missing auto-generatable secrets and immediately apply the Roles using the same fetched keys:
 
 ```python
-import os
 from chaos.sdk import Chaos
 
 chaos = Chaos(team="acme.dev.ops", providers=["bw.age"])
@@ -190,7 +189,7 @@ with chaos.secrets.session() as sec:
         tags=["rke2"],
         fleet=True,
         secrets=True,
-        password=os.environ["SUDO_PASSWORD"],
+        password=sec.get("sudo_pass", "").unwrap(),
         session=sec.key_session,
     ) as run:
         run.start().unwrap()

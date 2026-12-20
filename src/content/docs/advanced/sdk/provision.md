@@ -63,8 +63,6 @@ client.cancel(stack_name="dev")
 The CLI's `--apply-roles` is three steps you can do yourself: put the stack's outputs into the fleet, wait for SSH, and apply.
 
 ```python
-import os
-
 from chaos.sdk import Chaos
 from chaos.sdk.provision import inject_outputs_into_fleet, wait_for_ssh_readiness
 
@@ -88,7 +86,7 @@ with chaos.secrets.session() as sec:
             tags=["rke2"],
             fleet=True,
             secrets=True,
-            password=os.environ["SUDO_PASSWORD"],
+            password=sec.get("sudo_pass", "").unwrap(),
             session=sec.key_session,
         ) as run:
             run.start()
@@ -139,7 +137,6 @@ with client.stack(stack_name="e2e", chobolo="./chobolo.yml", secrets=True) as st
 Read the outputs of an already-provisioned stack, inject them into its resolved Ch-obolo, and re-run Day-2 configuration directly:
 
 ```python
-import os
 from chaos.sdk import Chaos
 from chaos.sdk.provision import inject_outputs_into_fleet
 
@@ -148,15 +145,17 @@ outputs = chaos.provision.outputs(stack_name="dev").unwrap()
 chobolo = chaos.provision.load_chobolo(stack_name="dev", chobolo="./chobolo.yml").unwrap()
 inject_outputs_into_fleet(chobolo, outputs)
 
-with chaos.apply.run(
-    chobolo_config=chobolo,
-    tags=["nginx"],
-    fleet=True,
-    password=os.environ["SUDO_PASSWORD"],
-) as run:
-    run.start().unwrap()
-    run.delta().unwrap()
-    if run.has_changes:
-        run.plan().unwrap()
-        run.execute().unwrap()
+with chaos.secrets.session() as sec:
+    with chaos.apply.run(
+        chobolo_config=chobolo,
+        tags=["nginx"],
+        fleet=True,
+        password=sec.get("sudo_pass", "").unwrap(),
+        session=sec.key_session,
+    ) as run:
+        run.start().unwrap()
+        run.delta().unwrap()
+        if run.has_changes:
+            run.plan().unwrap()
+            run.execute().unwrap()
 ```
