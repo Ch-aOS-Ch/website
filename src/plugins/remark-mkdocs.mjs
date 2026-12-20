@@ -14,6 +14,7 @@ import { directiveFromMarkdown } from 'mdast-util-directive';
 import { directive } from 'micromark-extension-directive';
 import { gfmFromMarkdown } from 'mdast-util-gfm';
 import { gfm } from 'micromark-extension-gfm';
+import remarkMdLinks from './remark-md-links.mjs';
 
 const VARIANT_MAP = {
   note: 'note',
@@ -254,10 +255,12 @@ export default function mkdocsIntegration() {
   return {
     name: 'starlight-mkdocs-integration',
     hooks: {
-      'astro:config:setup': ({ updateConfig }) => {
+      'astro:config:setup': ({ config, updateConfig }) => {
         updateConfig({
           markdown: {
-            remarkPlugins: [remarkMkdocsAdmonitions],
+            // remarkMdLinks goes last: remarkMkdocsAdmonitions rebuilds the tree from
+            // the raw text, which would drop links rewritten before it.
+            remarkPlugins: [remarkMkdocsAdmonitions, [remarkMdLinks, { base: config.base }]],
           },
           vite: {
             plugins: [vitePluginMkdocsAdmonitions()],
