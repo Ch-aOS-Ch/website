@@ -51,7 +51,7 @@ export const secretsArchitecture: SystemArchitecture = {
               'Interactive stdin fallback eliminates the need to create temporary plaintext files on disk when exporting keys to external vaults.',
             ],
             technicalFacts: [
-              'Defined in chaos.lib.args.dataclasses.SecretsContext alongside ProviderConfigPayload.',
+              'Defined in chaos.payloads.secrets.SecretsContext alongside ProviderConfigPayload.',
               'Supports non-interactive automation via i_know_what_im_doing (-ikwid / -y) flag.',
               'Applies Dependency Inversion: CLI commands and SDK handlers interact strictly through abstract dataclasses and service interfaces.',
             ],
@@ -59,7 +59,7 @@ export const secretsArchitecture: SystemArchitecture = {
               {
                 title: 'SDK SecretsContext & Ephemeral Decryption',
                 lang: 'python',
-                code: 'from chaos.lib.args.dataclasses import SecretsContext, ProviderConfigPayload\nfrom chaos.lib.secret_backends.utils import decrypt_secrets, get_sops_files\n\n# Configure context with Bitwarden provider alias\ncontext = SecretsContext(\n    team="infrastructure.production",\n    provider_config=ProviderConfigPayload(provider="bw.age"),\n    i_know_what_im_doing=True,\n)\n\nsecrets_file, sops_file, config = get_sops_files(\n    team=context.team,\n    secrets_file_override=context.secrets_file_override,\n    sops_file_override=context.sops_file_override,\n)\n\n# Decrypts directly into memory via ephemeral carriers\nplaintext_yaml = decrypt_secrets(secrets_file, sops_file, config, context)',
+                code: 'from chaos.payloads import SecretsContext, ProviderConfigPayload\nfrom chaos.lib.secret_backends.utils import decrypt_secrets, get_sops_files\n\n# Configure context with Bitwarden provider alias\ncontext = SecretsContext(\n    team="infrastructure.production",\n    provider_config=ProviderConfigPayload(provider="bw.age"),\n    i_know_what_im_doing=True,\n)\n\nsecrets_file, sops_file, config = get_sops_files(\n    team=context.team,\n    secrets_file_override=context.secrets_file_override,\n    sops_file_override=context.sops_file_override,\n)\n\n# Decrypts directly into memory via ephemeral carriers\nplaintext_yaml = decrypt_secrets(secrets_file, sops_file, config, context)',
               },
             ],
           },

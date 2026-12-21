@@ -6,6 +6,8 @@ The SDK is the Python face of Ch-aOS: everything the CLI does, as plain method c
 
 ## Getting started
 
+The SDK is the `ch-aos` package (`chaos.sdk`). Its `apply` and `provision` extras bring pyinfra and Pulumi; without them, `Chaos().apply` and `Chaos().provision` raise `ModuleNotFoundError` saying which extra to install. It is not on PyPI yet: from a clone of the repository, use `pip install './packages/chaos-lib[all]'`.
+
 ```python
 from chaos.sdk import Chaos
 

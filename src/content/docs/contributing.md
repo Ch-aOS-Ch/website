@@ -14,7 +14,7 @@ Before contributing, please read our coding philosophy and best practices carefu
 ### Locality of Behavior (LoB) over Deep Abstraction
 We prefer a mix of LoB with pragmatic OOP. You should be able to read code from top to bottom and understand the execution flow without jumping between multiple files, classes, and indirection layers.
 
-Although we use LoB, please do avoid pasta-esque code. If a function or class does more than one main conceptual task or two small conceptual tasks, break it down. The objective is to keep our McCabe complexity under 5 (outside of the args/commands module, which is the only exception due to its nature as a Lazy Loaded CLI argument parser).
+Although we use LoB, please do avoid pasta-esque code. If a function or class does more than one main conceptual task or two small conceptual tasks, break it down. The objective is to keep our McCabe complexity under 5 (outside of the CLI command handlers (`chaos_cli/commands/`), which are the only exception due to its nature as a Lazy Loaded CLI argument parser).
 
 ### Clear Code > Clean Code
 Code should be **clear in intent and functionality**, not blindly following Uncle Bob principles. If adhering strictly to standard rules hurts clarity or startup performance, prioritize clarity and performance.
@@ -142,22 +142,50 @@ class StepPayload(BasePayload):
 
 ---
 
-## 3. Adding New CLI Commands
+## 3. Repository Layout & Development Setup
+
+The Python code is a uv workspace under `packages/`, with one package per layer:
+
+| Directory | Package | Module | What it is |
+|---|---|---|---|
+| `packages/chaos-lib/` | `ch-aos` | `chaos` | The library and the SDK |
+| `packages/chaos-cli/` | `ch-aos-cli` | `chaos_cli` | The `chaos` command |
+| `packages/chaos-api/` | `ch-aos-api` | `chaos_api` | The HTTP API and MCP server |
+
+- **The library never imports the CLI or the API.** `packages/tests/test_import_boundaries.py` enforces it.
+- **Optional parts are declared in `chaos/features.py`:** `apply` (pyinfra), `provision` (Pulumi) and `api`.
+
+To set up a development environment, run this from the repository root:
+
+```bash
+uv venv .venv
+uv pip install --python .venv/bin/python \
+    -e 'packages/chaos-lib[all]' -e packages/chaos-api -e 'packages/chaos-cli[all]' \
+    pytest pytest-cov
+./.venv/bin/pytest packages/
+```
+
+Releases:
+
+- **`packages/internal/bump_version.py X.Y.Z`** changes the version everywhere it is written (`--check` verifies it).
+- **`packages/build.sh`** builds the signed release tarball that `install.sh` installs. Signing it needs the release key.
+
+## 4. Adding New CLI Commands
 
 When adding a new command to the `chaos` CLI:
-1. Create the command handler in `cli/src/chaos/lib/args/commands/`.
+1. Create `packages/chaos-cli/src/chaos_cli/commands/<name>/` with `__init__.py` (`create`: the command's help and usage, added to `chaos -h`), `parser.py` (`add_arguments`: its arguments and subcommands, only built when it runs) and `handler.py` (what it does). Typed views of the parsed arguments go in an optional `args.py`.
 
-2. Define the argument structures and data payloads in `cli/src/chaos/lib/args/dataclasses.py` and `cli/src/chaos/lib/args/types.py`.
+2. Define the data payloads in `packages/chaos-lib/src/chaos/payloads/` (one module per domain).
 
-3. Register the command parser in `cli/src/chaos/lib/args/args.py` and add its case to the `match args.command:` block in `cli/src/chaos/cli.py`.
+3. List the command in `COMMANDS` and `HELP_GROUPS` in `packages/chaos-cli/src/chaos_cli/registry.py`. If it needs an optional part of Ch-aOS (see `chaos/features.py`), give it `requires=("apply",)` or similar: it is then left out of `chaos -h` and shell completion when that part is not installed, and running it shows how to install it.
 
-4. Include corresponding test coverage under `cli/tests/`.
+4. Include corresponding test coverage under the package's `tests/` directory (`packages/chaos-lib/tests/`, `packages/chaos-cli/tests/` or `packages/chaos-api/tests/`).
 
 ---
 
-## 4. Testing Standards & Best Practices
+## 5. Testing Standards & Best Practices
 
-Most contributions should include unit tests placed under `cli/tests/`. We prioritize tests that are **fast, deterministic, strictly asserted, and completely isolated from the host operating system**.
+Most contributions should include unit tests placed under the `tests/` directory of the package they touch (`packages/chaos-lib/tests/`, `packages/chaos-cli/tests/` or `packages/chaos-api/tests/`). We prioritize tests that are **fast, deterministic, strictly asserted, and completely isolated from the host operating system**.
 
 ### Test Naming Convention
 Test function names must follow the **Action-Scenario-Outcome** pattern:
@@ -242,21 +270,21 @@ Unit tests must **never execute destructive system commands or modify the host O
 Run tests using the project virtual environment:
 
 ```bash
-# Run the entire CLI test suite
-./.venv/bin/pytest cli/tests/
+# Run the entire test suite (lib, CLI and API)
+./.venv/bin/pytest packages/
 
 # Run a specific test file with line and branch coverage
-./.venv/bin/pytest --cov=chaos.lib.<module> cli/tests/test_<module>.py --cov-report=term-missing
+./.venv/bin/pytest --cov=chaos.lib.<module> packages/chaos-lib/tests/test_<module>.py --cov-report=term-missing
 
 # Ensure type checking passes with 0 errors
-./.venv/bin/basedpyright cli/tests/
+./.venv/bin/basedpyright packages/
 ```
 
 Aim for 100% coverage.
 
 ---
 
-## 5. Policy on AI Tools
+## 6. Policy on AI Tools
 
 AI assistance is welcome under strict boundaries:
 - **Mandatory Human Review:** Every line of code submitted in a PR must be reviewed and understood by a human.

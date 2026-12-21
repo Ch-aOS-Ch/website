@@ -6,12 +6,45 @@ This guide will walk you through the initial setup of the `chaos` CLI and its co
 
 ## Installation
 
-:::note[Installation Method]
-Ch-aOS is distributed and installed via the official standalone bootstrap installer script:
-:::
+Ch-aOS installs with its signed installer. It needs `sudo` because, for safety, everything goes into a root-owned virtual environment, so only root can change the code that runs.
+
 ```bash
 curl -LsSf https://raw.githubusercontent.com/Ch-aOS-Ch/Ch-aOS/refs/heads/main/install.sh | sudo bash
 ```
+
+### Requirements
+
+- Linux or macOS, with `curl`, `tar` and `gpg`.
+- Python 3.11 to 3.15 as `python3` **for root**.
+
+### Choosing components
+
+By default everything is installed. The core is always there, however `apply`, `api` and `provision` can all be removed (with explicit `--components` in the install script). This is mainly for lean setups, as these parts import heavier stuff.
+
+| Component | Adds | Brings in |
+|---|---|---|
+| `apply` | `chaos apply` (Roles and fleets) | pyinfra |
+| `provision` | `chaos provision` (Pelago) | Pulumi, plus `apply` |
+| `api` | `chaos api` (the HTTP API and MCP server, which chap needs) | FastAPI and its stack, plus `apply` |
+
+Pass a comma-separated list after `--`, or `none` for only the core (default is `all`):
+
+```bash
+curl -LsSf https://raw.githubusercontent.com/Ch-aOS-Ch/Ch-aOS/refs/heads/main/install.sh | sudo bash -s -- --components apply,api
+```
+
+A component that is not installed is left out of `chaos -h` and of shell completion, and running it tells you which component it needs.
+
+### What the installer does
+
+1. Downloads the release and its signature, and verifies them against the Ch-aOS release key, whose fingerprint is pinned in the script.
+2. Creates a fresh virtual environment under `/opt/chaos-app/` and installs every dependency from PyPI, checked against the sha256 hashes shipped in the signed release. It only installs wheels, so nothing is built on your machine. Ch-aOS itself comes from the release.
+3. Points `/opt/chaos-app/venv` at the new environment and links `chaos` into `/usr/local/bin`.
+
+### Updating and uninstalling
+
+- **Update, or change components:** run the installer again. The new version is installed next to the current one and only replaces it once it is complete, so if anything fails, the installed version keeps working.
+- **Uninstall:** `sudo rm -rf /opt/chaos-app /usr/local/bin/chaos`.
 
 ## Verify Installation
 

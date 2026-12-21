@@ -131,7 +131,7 @@ fleet:
     my-server-03: {}
 ```
 
-Ch-aOS provides a mock boat implementation called `PaperBoat` inside `cli/src/chaos/lib/boats/paper_boat.py` for testing and demonstration purposes.
+Ch-aOS provides a mock boat implementation called `PaperBoat` inside `packages/chaos-lib/src/chaos/lib/boats/paper_boat.py` for testing and demonstration purposes.
 
 ---
 

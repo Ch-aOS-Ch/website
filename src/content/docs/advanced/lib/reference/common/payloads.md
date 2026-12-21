@@ -4,7 +4,7 @@ title: "Common Payloads"
 
 # Common Payloads
 
-Python Module: `chaos.lib.args.dataclasses`
+Python Module: `chaos.payloads`
 
 ## Classes and Data Structures
 
