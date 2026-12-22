@@ -50,7 +50,7 @@ with secrets.session() as sec:
 
 ### Each key with its own rules: `resolve`
 
-`resolve` takes `{key: spec}` and turns each spec into a [`SecretRequirement`](../../souls/roles.md#declaring-secrets), so a key can have its own generator, `pattern`, `aliases` or `default`:
+`resolve` takes `{key: spec}` and turns each spec into a [`SecretRequirement`](../../souls/roles.md#declaring-secrets), so a key can have its own `type`, generator, `pattern`, `aliases` or `default`:
 
 ```python
 with secrets.session() as sec:
@@ -70,14 +70,16 @@ A spec can be:
 | Spec | Means |
 |---|---|
 | `None` | Required, nothing to generate. |
-| A `str`, or a mapping with `type` | A generate spec (`"hex:32"`, `"ssh"`, `{"type": "password", "length": 32}`). |
-| Any other mapping | `SecretRequirement` fields: `generate`, `required`, `default`, `pattern`, `description`, `aliases`. Unknown fields are refused (it's `pattern`, not `regex`). |
+| A `str` | A generate spec (`"hex:32"`, `"password:32"`, `"ssh"`). |
+| A mapping | `SecretRequirement` fields: `type`, `generate`, `required`, `default`, `pattern`, `description`, `aliases`. Unknown fields are refused (it's `pattern`, not `regex`). A full generate recipe goes under `generate` (`{"generate": {"type": "password", "length": 32}}`); `type` is the value's type. |
 | A `SecretRequirement` | Used as is. Its `key` must match. |
 
 How each key is resolved:
 - If it is missing and has `generate`, a value is generated and checked against `pattern`. The recipe wins over `required` and `default`.
 - If it is missing without `generate`: a required key is an error, and an optional key takes its `default`. Without a default it is left out of the result: `default=None` means "no default", as in Roles and Isles.
-- If it exists, it is checked against `pattern`.
+- If it exists, it is checked against `type`, then against `pattern`.
+
+`type` declares the value's type (`str`, `int`, `float`, `bool`, `list`, `dict`) and is checked strictly: nothing is converted, so a stored `"5432"` is not an `int`. That keeps the values in your vault typed the way your app reads them, with or without Ch-aOS in between. A `default` or a `generate` recipe that can't produce that type is refused up front.
 
 Every spec is checked before decrypting, and every error is reported at once, naming the key (never the value). `specs` must be a **flat mapping** of dotted secret keys (`"db.pass"`, `"stripe.api_key"`, ...), not nested dicts — nested mappings are rejected as unknown `SecretRequirement` fields. As with `get(..., generate=)`, nothing is saved. An empty `specs` fails.
 
@@ -127,7 +129,7 @@ Generators, as a short form (`"hex:32"`) or a mapping:
 
 ## Preflight and validation
 
-- `check(requirements, decrypt=False)`: validates declared requirements (an iterable of key strings, `SecretRequirement`s, or spec mappings, or a `{key: SecretRequirement}` mapping) against the secrets file. With `decrypt=False` (default), it runs a zero-key check against the plaintext SOPS key tree; with `decrypt=True`, it decrypts (reusing any open session) and also validates `pattern` regexes. Secret values are never included in the returned report.
+- `check(requirements, decrypt=False)`: validates declared requirements (an iterable of key strings, `SecretRequirement`s, or spec mappings, or a `{key: SecretRequirement}` mapping) against the secrets file. With `decrypt=False` (default), it runs a zero-key check against the plaintext SOPS key tree; with `decrypt=True`, it decrypts (reusing any open session) and also validates `type` and `pattern` regexes. Secret values are never included in the returned report.
 - `preflight_keys(key_type="")`: inspects the sops configuration and configured providers to report which key types and provider challenges decryption will need, without decrypting.
 
 ## One key lookup for many calls
@@ -199,7 +201,7 @@ The ones that change files have questions: check `gather("rotate_add" | "rotate_
 
 ### App bootstrap from a spec file (no `.env`, no `os.environ`)
 
-Commit a `specs.yaml` (or `.json` / `.toml`) declaring required vault keys, optional defaults, regex patterns, and ephemeral generators:
+Commit a `specs.yaml` (or `.json` / `.toml`) declaring required vault keys, their types, optional defaults, regex patterns, and ephemeral generators:
 
 ```yaml
 # specs.yaml
@@ -207,8 +209,11 @@ stripe.api_key:
   pattern: "^sk_(live|test)_\\w+$"
   description: "Stripe dashboard > API keys."
 db.pass:
-  type: password
-  length: 32
+  generate: {type: password, length: 32}
+db.port:
+  type: int
+  required: false
+  default: 5432
 api.token:
   generate: "hex:32"
   aliases: ["old.token"]

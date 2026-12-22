@@ -64,7 +64,7 @@ Abstract base class for roles in the Ch-aOS framework.
 - **`necessary_chobolo_keys`** (*`Sequence[str]`*): The Ch-obolo keys the role reads. Defaults to ().
 - **`necessary_secret_dict_keys`** (*`Sequence[str | SecretRequirement]`*): The secrets the role needs,
   as plain keys or SecretRequirement objects (description, optional/default, pattern,
-  aliases, generate). Defaults to ().
+  aliases, generate, type). Defaults to ().
 
 **Methods:**
 

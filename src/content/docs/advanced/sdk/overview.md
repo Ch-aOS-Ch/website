@@ -6,7 +6,7 @@ The SDK is the Python face of Ch-aOS: everything the CLI does, as plain method c
 
 ## Getting started
 
-The SDK is the `ch-aos` package (`chaos.sdk`). Its `apply` and `provision` extras bring pyinfra and Pulumi; without them, `Chaos().apply` and `Chaos().provision` raise `ModuleNotFoundError` saying which extra to install. It is not on PyPI yet: from a clone of the repository, use `pip install './packages/chaos-lib[all]'`.
+The SDK is the `ch-aos` package (`chaos.sdk`). Its `apply` and `provision` extras bring pyinfra and Pulumi; without them, `Chaos().apply` and `Chaos().provision` raise `ModuleNotFoundError` saying which extra to install. It is not on PyPI yet: from a clone of the repository, use `pip install './packages/chaos-lib[all]'`. It ships its type hints (PEP 561), so type checkers like mypy and pyright read them.
 
 ```python
 from chaos.sdk import Chaos
@@ -65,6 +65,8 @@ Every call returns a `ResultPayload`. Expected failures (a missing secret, a wro
 
 - `error`: what went wrong (or, on success, warnings).
 
+- `exceptions`: the exceptions behind a failure, when the code that failed kept them. They stay in your process: `to_dict()`, and so the API and the MCP tools, never send them, since their text can carry what `error` deliberately leaves out (paths, a full command line).
+
 ```python
 from chaos.sdk import Chaos
 
@@ -76,7 +78,7 @@ if not result.success:
 
 For scripts that prefer to fail fast instead of checking `result.success` every time, `ResultPayload` provides two helpers:
 
-- `unwrap()`: returns `data` when `success` is `True`, otherwise raises `ResultError` (importable from `chaos.sdk.core`, carrying `.result` and `.errors`).
+- `unwrap()`: returns `data` when `success` is `True`, otherwise raises `ResultError` (importable from `chaos.sdk.core`, carrying `.result`, `.errors` and `.exceptions`). When the result kept exceptions, the first one is the error's `__cause__`, so the traceback shows where it actually failed.
 - `unwrap_or(default)`: returns `data` when `success` is `True` and `data` is not `None`, otherwise `default`.
 
 ## Questions: gather, answer, call

@@ -175,8 +175,9 @@ necessary_secret_dict_keys = [
 | `required` | When `False`, a missing secret is not an error: `default` is used if set, otherwise the key is left out. |
 | `default` | Value for an optional secret that is missing. |
 | `pattern` | Regex the value must fully match. |
-| `generate` | How the value can be generated, as a short form (`"uuid"`, `"hex:32"`, `"password:24"`) or a mapping with `type` and options. Types: `password` (`length`, `charset`: `alphanumeric`/`safe`/`ascii`), `hex` (`bytes`), `base64` (`bytes`), `uuid`, `ssh_private_key` (`algorithm`: `ed25519`/`rsa`, `bits`). Use it with `chaos secrets set <key> --generate <spec>`. |
+| `generate` | How the value can be generated, as a short form (`"uuid"`, `"hex:32"`, `"password:24"`) or a mapping with the generator's `type` and options. Generators: `password` (`length`, `charset`: `alphanumeric`/`safe`/`ascii`), `hex` (`bytes`), `base64` (`bytes`), `uuid`, `ssh_private_key` (`algorithm`: `ed25519`/`rsa`, `bits`). Use it with `chaos secrets set <key> --generate <spec>`. |
 | `aliases` | Alternative keys, looked up with the same rule. |
+| `type` | The value's type: `str`, `int`, `float`, `bool`, `list` or `dict`. Checked strictly, nothing is converted: a stored `"5432"` is not an `int`, and a `bool` is not an `int` (an `int` is fine as a `float`). A `default` must have it, and so must what `generate` makes (`str`, or `dict` for `ssh_private_key`): a mismatch is refused when the secret is declared. When two declarations of the same key disagree, the first one wins and a warning is logged. |
 
 Roles and Isles resolve secrets with exactly the same rule, and every missing or malformed secret is reported at once.
 
