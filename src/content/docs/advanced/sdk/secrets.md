@@ -28,6 +28,38 @@ token = secrets.get("api.token", generate="hex:32").data   # generated in memory
 
 Keys are paths: `db.password` is `password` inside `db`. Only the dot nests, so literal keys like `proxmoxve:apiToken` work as they are written in the file.
 
+### Exposing a secret at a path: `as_file`
+
+Some libraries and CLI tools only accept a filesystem path (TLS certificates, SSH keys, service account JSON) rather than an in-memory string. `as_file(key, *, mode="file", filename="secret")` decrypts one secret, exposes it at a path for the duration of the `with` block without touching disk, and yields a `ResultPayload[SecretFile]`:
+
+```python
+import ssl
+import subprocess
+
+from chaos.sdk.secrets import SecretFile, SecretsClient
+
+with SecretsClient(team="acme.devops.prod", providers=["bw.age"]).session() as sec:
+    # Default mode="file": 0o600 file in RAM (/dev/shm or macOS RAM disk)
+    with sec.as_file("tls.ca_cert", filename="ca.pem") as res:
+        cert: SecretFile = res.unwrap()
+        ssl_ctx = ssl.create_default_context(cafile=cert)  # SecretFile is os.PathLike
+
+    # mode="pipe": single-read /dev/fd/N (Linux) or FIFO (macOS)
+    with sec.as_file("db.ca_cert", mode="pipe") as res:
+        f = res.unwrap()
+        subprocess.run(["psql", f"sslrootcert={f.path}"], pass_fds=f.pass_fds)
+```
+
+- `mode="file"` (default): writes a `0o600` file in RAM (`/dev/shm` on Linux, RAM disk on macOS). It can be read any number of times (and `stat()`-ed) and is removed on exit. `filename` sets the file's basename inside the ephemeral directory (path separators and `.`/`..` are rejected).
+
+- `mode="pipe"`: streams the secret through a pipe (`/dev/fd/N` on Linux) or a `0o600` FIFO (macOS) that can be read **once**. On Linux, the file descriptor only exists in the current process, so pass `pass_fds=f.pass_fds` to `subprocess.run` when a child process needs to open it.
+
+- `SecretFile` (importable from `chaos.sdk.secrets`) carries `.path` and `.pass_fds`, and implements `os.PathLike` (`__fspath__`), so it can be passed directly where a path is expected.
+
+- A `str` value is written as-is; any other type (mapping, list, number) is serialized as JSON.
+
+- Failures (invalid `mode` or `filename`, missing/undecryptable secret, RAM file/pipe setup failure) yield `ResultPayload(success=False)` and leave nothing behind. Exceptions raised inside the `with` block propagate untouched while the RAM file or pipe is still cleaned up.
+
 ## Generating without saving
 
 Sometimes you want a value whether or not it is in the file, without writing to it: a throwaway environment, a dry run, a test. `get(..., generate=spec)` and `resolve(specs)` fill missing keys with a generated value. `generate(spec)` makes one on its own.
