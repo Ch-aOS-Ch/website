@@ -79,7 +79,18 @@ How each key is resolved:
 - If it is missing without `generate`: a required key is an error, and an optional key takes its `default`. Without a default it is left out of the result: `default=None` means "no default", as in Roles and Isles.
 - If it exists, it is checked against `pattern`.
 
-Every spec is checked before decrypting, and every error is reported at once, naming the key (never the value). As with `get(..., generate=)`, nothing is saved. An empty `specs` fails.
+Every spec is checked before decrypting, and every error is reported at once, naming the key (never the value). `specs` must be a **flat mapping** of dotted secret keys (`"db.pass"`, `"stripe.api_key"`, ...), not nested dicts — nested mappings are rejected as unknown `SecretRequirement` fields. As with `get(..., generate=)`, nothing is saved. An empty `specs` fails.
+
+#### Loading a spec from disk: `resolve_path`
+
+`resolve_path(path)` reads a `.yaml`/`.yml`, `.json`, or `.toml` spec file (accepting a `str` or `Path`, expanding `~`) and passes it straight to `resolve`:
+
+```python
+with secrets.session() as sec:
+    creds = sec.resolve_path("secretspec.yaml").unwrap()
+```
+
+The same flat-mapping rule applies to `resolve_path` — in TOML, quote dotted keys so they stay flat (`"db.pass" = "password:32"`, `["stripe.api_key"]`).
 
 ## Writing and deleting
 
@@ -186,9 +197,9 @@ The ones that change files have questions: check `gather("rotate_add" | "rotate_
 
 ## Use cases
 
-### App bootstrap from a YAML spec (no `.env`, no `os.environ`)
+### App bootstrap from a spec file (no `.env`, no `os.environ`)
 
-Commit a `secretspec.yaml` declaring required vault keys, optional defaults, regex patterns, and ephemeral generators:
+Commit a `secretspec.yaml` (or `.json` / `.toml`) declaring required vault keys, optional defaults, regex patterns, and ephemeral generators:
 
 ```yaml
 # secretspec.yaml
@@ -211,14 +222,10 @@ api.url: null
 Then resolve everything in one decrypt straight into memory:
 
 ```python
-import yaml
 from chaos.sdk.secrets import SecretsClient
 
-with open("secretspec.yaml", encoding="utf-8") as f:
-    spec = yaml.safe_load(f)
-
 with SecretsClient(team="acme.backend.prod", providers=["bw.age"]).session() as sec:
-    creds = sec.resolve(spec).unwrap()
+    creds = sec.resolve_path("secretspec.yaml").unwrap()
 
 db_password = creds["db.pass"]
 ```
