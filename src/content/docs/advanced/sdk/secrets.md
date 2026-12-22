@@ -87,10 +87,10 @@ Every spec is checked before decrypting, and every error is reported at once, na
 
 ```python
 with secrets.session() as sec:
-    creds = sec.resolve_path("secretspec.yaml").unwrap()
+    creds = sec.resolve_path("specs.yaml").unwrap()
 ```
 
-The same flat-mapping rule applies to `resolve_path` — in TOML, quote dotted keys so they stay flat (`"db.pass" = "password:32"`, `["stripe.api_key"]`).
+The same flat-mapping rule applies to `resolve_path`. In TOML, quote dotted keys so they stay flat (`"db.pass" = "password:32"`, `["stripe.api_key"]`). A nested group, which is the natural way to write it in YAML (`db:` with `pass:` under it), is refused before decrypting, and the error names the flat keys to use instead (`'db.pass'`). A missing file, an unknown extension, a parse error or a root that is not a mapping all come back as a failed result, never as an exception.
 
 ## Writing and deleting
 
@@ -199,10 +199,10 @@ The ones that change files have questions: check `gather("rotate_add" | "rotate_
 
 ### App bootstrap from a spec file (no `.env`, no `os.environ`)
 
-Commit a `secretspec.yaml` (or `.json` / `.toml`) declaring required vault keys, optional defaults, regex patterns, and ephemeral generators:
+Commit a `specs.yaml` (or `.json` / `.toml`) declaring required vault keys, optional defaults, regex patterns, and ephemeral generators:
 
 ```yaml
-# secretspec.yaml
+# specs.yaml
 stripe.api_key:
   pattern: "^sk_(live|test)_\\w+$"
   description: "Stripe dashboard > API keys."
@@ -225,7 +225,7 @@ Then resolve everything in one decrypt straight into memory:
 from chaos.sdk.secrets import SecretsClient
 
 with SecretsClient(team="acme.backend.prod", providers=["bw.age"]).session() as sec:
-    creds = sec.resolve_path("secretspec.yaml").unwrap()
+    creds = sec.resolve_path("specs.yaml").unwrap()
 
 db_password = creds["db.pass"]
 ```
