@@ -28,38 +28,6 @@ token = secrets.get("api.token", generate="hex:32").data   # generated in memory
 
 Keys are paths: `db.password` is `password` inside `db`. Only the dot nests, so literal keys like `proxmoxve:apiToken` work as they are written in the file.
 
-### Exposing a secret at a path: `as_file`
-
-Some libraries and CLI tools only accept a filesystem path (TLS certificates, SSH keys, service account JSON) rather than an in-memory string. `as_file(key, *, mode="file", filename="secret")` decrypts one secret, exposes it at a path for the duration of the `with` block without touching disk, and yields a `ResultPayload[SecretFile]`:
-
-```python
-import ssl
-import subprocess
-
-from chaos.sdk.secrets import SecretFile, SecretsClient
-
-with SecretsClient(team="acme.devops.prod", providers=["bw.age"]).session() as sec:
-    # Default mode="file": 0o600 file in RAM (/dev/shm or macOS RAM disk)
-    with sec.as_file("tls.ca_cert", filename="ca.pem") as res:
-        cert: SecretFile = res.unwrap()
-        ssl_ctx = ssl.create_default_context(cafile=cert)  # SecretFile is os.PathLike
-
-    # mode="pipe": single-read /dev/fd/N (Linux) or FIFO (macOS)
-    with sec.as_file("db.ca_cert", mode="pipe") as res:
-        f = res.unwrap()
-        subprocess.run(["psql", f"sslrootcert={f.path}"], pass_fds=f.pass_fds)
-```
-
-- `mode="file"` (default): writes a `0o600` file in RAM (`/dev/shm` on Linux, RAM disk on macOS). It can be read any number of times (and `stat()`-ed) and is removed on exit. `filename` sets the file's basename inside the ephemeral directory (path separators and `.`/`..` are rejected).
-
-- `mode="pipe"`: streams the secret through a pipe (`/dev/fd/N` on Linux) or a `0o600` FIFO (macOS) that can be read **once**. On Linux, the file descriptor only exists in the current process, so pass `pass_fds=f.pass_fds` to `subprocess.run` when a child process needs to open it.
-
-- `SecretFile` (importable from `chaos.sdk.secrets`) carries `.path` and `.pass_fds`, and implements `os.PathLike` (`__fspath__`), so it can be passed directly where a path is expected.
-
-- A `str` value is written as-is; any other type (mapping, list, number) is serialized as JSON.
-
-- Failures (invalid `mode` or `filename`, missing/undecryptable secret, RAM file/pipe setup failure) yield `ResultPayload(success=False)` and leave nothing behind. Exceptions raised inside the `with` block propagate untouched while the RAM file or pipe is still cleaned up.
-
 ## Generating without saving
 
 Sometimes you want a value whether or not it is in the file, without writing to it: a throwaway environment, a dry run, a test. `get(..., generate=spec)` and `resolve(specs)` fill missing keys with a generated value. `generate(spec)` makes one on its own.
@@ -103,7 +71,7 @@ A spec can be:
 |---|---|
 | `None` | Required, nothing to generate. |
 | A `str` | A generate spec (`"hex:32"`, `"password:32"`, `"ssh"`). |
-| A mapping | `SecretRequirement` fields: `type`, `generate`, `required`, `default`, `pattern`, `description`, `aliases`. Unknown fields are refused (it's `pattern`, not `regex`). A full generate recipe goes under `generate` (`{"generate": {"type": "password", "length": 32}}`); `type` is the value's type. |
+| A mapping | `SecretRequirement` fields: `type`, `generate`, `required`, `default`, `pattern`, `description`, `aliases`, `as_file`. Unknown fields are refused (it's `pattern`, not `regex`). A full generate recipe goes under `generate` (`{"generate": {"type": "password", "length": 32}}`); `type` is the value's type. |
 | A `SecretRequirement` | Used as is. Its `key` must match. |
 
 How each key is resolved:
@@ -125,6 +93,36 @@ with secrets.session() as sec:
 ```
 
 The same flat-mapping rule applies to `resolve_path`. In TOML, quote dotted keys so they stay flat (`"db.pass" = "password:32"`, `["stripe.api_key"]`). A nested group, which is the natural way to write it in YAML (`db:` with `pass:` under it), is refused before decrypting, and the error names the flat keys to use instead (`'db.pass'`). A missing file, an unknown extension, a parse error or a root that is not a mapping all come back as a failed result, never as an exception.
+
+#### Secrets as paths: `as_file`
+
+Some libraries and CLI tools only accept a path (TLS certificates, SSH keys, service account JSON). A spec with `as_file: "file"` or `as_file: "pipe"` makes `resolve` (and `resolve_path`) return a `SecretFile` for that key instead of the value. A `SecretFile` holds the value in memory only; opening it with `with` gives a `SecretPath` that lasts for the block and is removed on exit, even when the block raises:
+
+```python
+import subprocess
+
+from chaos.sdk.secrets import SecretsClient
+
+with SecretsClient(team="acme.devops.prod").session() as sec:
+    vals = sec.resolve({
+        "db.user": None,
+        "db.ca_cert": {"as_file": "file"},
+        "api.token": {"as_file": "pipe", "pattern": "[0-9a-f]{64}"},
+    }).unwrap()
+
+with vals["db.ca_cert"] as ca, vals["api.token"] as tok:
+    subprocess.run(
+        ["tool", "--user", vals["db.user"], "--ca", ca.path, "--token-file", tok.path],
+        pass_fds=tok.pass_fds,
+    )
+```
+
+- `"file"`: a `0o600` file in RAM (`/dev/shm` on Linux, a RAM disk on macOS), named after the key plus a random suffix. It can be read any number of times inside the block.
+- `"pipe"`: a pipe (`/dev/fd/N` on Linux) or a FIFO (macOS) that can be read **once**. On Linux the fd only exists in the current process, so pass `pass_fds=tok.pass_fds` when a child process opens it.
+- Each `with` makes a fresh file or pipe, so one `SecretFile` can be opened again (a pipe included) or nested. `SecretFile.open()` does the same and is the one to use when several threads share it.
+- A `str` value is written as-is; anything else (mapping, list, number) as JSON. The value never shows up in `repr`, and an unopened `SecretFile` is not a path (`os.fspath` refuses it).
+- `SecretPath` carries `.path` and `.pass_fds` and is `os.PathLike`. Both are payloads (`chaos.payloads`, also importable from `chaos.sdk.secrets`); a `SecretFile`'s `to_dict()` and schema carry only `key` and `mode`.
+- Setting up RAM or the pipe can fail when the block is entered (`OSError`, `RuntimeError`, a failed `hdiutil` on macOS); that raises, since there is no result to return there.
 
 ## Writing and deleting
 
@@ -180,7 +178,7 @@ Be careful with this, as decryption keys will remain in memory as long as the bl
 
 ## Syncing what Roles and Isles declare
 
-Roles and Pelago Isles declare the secrets they need. `sync` creates the ones that are missing: the ones with a generator are generated (only if you say so), the others are asked for.
+Roles and Pelago Isles declare the secrets they need, and spec files (`specs_files=[...]`, the files `resolve_path` reads) can too. `sync` creates the ones that are missing: the ones with a generator are generated (only if you say so), the others are asked for.
 
 ```python
 import os

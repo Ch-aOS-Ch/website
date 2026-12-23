@@ -166,7 +166,7 @@ Setting a key below an existing value (e.g. `db.password.x` when `db.password` i
 
 ## `secrets sync`
 
-Creates the secrets your Roles and Pelago stacks declare but that are missing from the secrets file. Secrets that declare a `generate` recipe (e.g. the RKE2 join token) are generated; the others are asked for on a terminal, showing their description. Everything is validated first and then written at once, atomically, after you confirm. Secret values are never printed.
+Creates the secrets your Roles, Pelago stacks and spec files declare but that are missing from the secrets file. Secrets that declare a `generate` recipe (e.g. the RKE2 join token) are generated; the others are asked for on a terminal, showing their description. Everything is validated first and then written at once, atomically, after you confirm. Secret values are never printed.
 
 **Usage:**
 ```bash
@@ -178,6 +178,9 @@ chaos secrets sync rke2 --stacks prod staging
 
 # Don't ask before saving (secrets without a recipe are still asked for on a terminal)
 chaos secrets sync rke2 -y
+
+# Secrets declared in spec files (alone, or together with Roles and stacks)
+chaos secrets sync --from-specs-file specs.yaml
 ```
 
 Roles can also be role files (`path/to/file.py:ClassName`), like in `chaos apply`.
@@ -186,6 +189,8 @@ Roles can also be role files (`path/to/file.py:ClassName`), like in `chaos apply
 - `roles`: Zero or more Role names (same as `chaos apply`).
 
 - `--stacks <STACK>...`: Pelago stacks whose Isles' secrets should be synced.
+
+- `--from-specs-file <FILE>...`: YAML, JSON or TOML files with a flat `{key: spec}` mapping, the same format the SDK's `resolve_path` reads (see [Each key with its own rules](../advanced/sdk/secrets.md#each-key-with-its-own-rules-resolve)). `as_file` in a spec has no effect here.
 
 - `-y, -ikwid, --i-know-what-im-doing`: Save without asking.
 
